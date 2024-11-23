@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { Db } from 'mongodb';
 
 import { UserController } from '../controllers/userController';
 import { UserRepository } from '../repositories/userRepository';
@@ -9,10 +8,9 @@ export class UserRoutes {
   private router: Router;
   private userController: UserController;
 
-  constructor(db: Db) {
+  constructor(userRepository: UserRepository) {
     this.router = Router();
     
-    const userRepository = new UserRepository(db);
     const userService = new UserService(userRepository);
     this.userController = new UserController(userService);
     

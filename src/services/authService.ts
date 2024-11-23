@@ -7,7 +7,7 @@ import { UserRepository } from '../repositories/userRepository';
 
 class AuthService {
   private readonly SALT_ROUNDS = 10;
-  private readonly SESSION_DURATION = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
+  private readonly SESSION_DURATION = 30 * 24 * 60 * 60 * 1000;
 
   public constructor(
     private readonly userRepository: UserRepository,
@@ -15,80 +15,20 @@ class AuthService {
     private readonly jwtExpiresIn: string
   ) {}
 
-  public async createUser(email: string, password: string): Promise<UserDTO> {
-    const existingUser: UserDTO | null = await this.userRepository.findByEmail(email);
-    if (existingUser) {
-      throw new Error('Username already exists');
-    }
-
-    const passwordHash = await bcrypt.hash(password, this.SALT_ROUNDS);
-    const newUser: UserDTO = {
-      id: '',
-      name: '',
-      email,
-    };
-
-    await this.userRepository.create(newUser);
-    return newUser;
+  public async createPasswordHash(password: string): Promise<string> {
+    return await bcrypt.hash(password, this.SALT_ROUNDS);
   }
 
   public async authenticateUser(email: string, password: string): Promise<string | null> {
-    const userData: UserDTO | null = await this.userRepository.findByEmail(email);
+    const userDTO: UserDTO | null = await this.userRepository.findByEmail(email);
 
-    if (!userData || !userData.passwordHash || !(await bcrypt.compare(password, userData.passwordHash))) {
+    if (!userDTO || !userDTO.passwordHash || !(await bcrypt.compare(password, userDTO.passwordHash))) {
       return null;
     }
 
-    const updatedUser = await this.updateUserSession(userData.id, userData);
+    const updatedUser = await this.updateUserSession(userDTO.id, userDTO);
     return this.generateToken(updatedUser);
   }
-
-//   public async authenticateWithChrome(code: string): Promise<ServerResponse<UserData | null>> {
-//     const result = await this.chromeIdentityService.getUserDataInternal(code);
-//     if (!result.success || !result.data) {
-//       return {
-//         success: false,
-//         message: 'Failed to authenticate with Chrome',
-//         data: null,
-//       };
-//     }
-
-//     const chromeUser = result.data;
-//     let userDataInternal: UserDataInternal | null = await this.userRepository.findByEmail(chromeUser.email);
-
-//     if (!userDataInternal) {
-//       userDataInternal = {
-//         _id: '',
-//         token: '',
-//         username: chromeUser.username,
-//         email: chromeUser.email,
-//         emailVerified: true,
-//         passwordHash: undefined,
-//         chromeId: chromeUser.chromeId,
-//         photoURL: chromeUser.photoURL,
-//         exchangeData: undefined,
-//         tradingViewData: undefined,
-//         createdAt: new Date(),
-//         lastLogin: new Date(),
-//         expiresAt: new Date(Date.now() + this.SESSION_DURATION),
-//       };
-//       userDataInternal = await this.userRepository.create(userDataInternal);
-//     } else if (!userDataInternal.chromeId) {
-//       userDataInternal.chromeId = chromeUser.chromeId;
-//       userDataInternal = await this.userRepository.update(userDataInternal._id, { chromeId: chromeUser.chromeId });
-//     }
-
-//     userDataInternal = await this.updateUserToken(userDataInternal._id, userDataInternal);
-//     userDataInternal = await this.updateUserSession(userDataInternal._id, userDataInternal);
-    
-//     const userData: UserData = UserMapper.mapToUserData(userDataInternal);
-
-//     return {
-//       success: true,
-//       data: userData,
-//       message: 'User authenticated successfully',
-//     };
-//   }
 
   public async authenticateWithToken(token: string): Promise<UserDTO | null> {
     try {
@@ -127,11 +67,11 @@ class AuthService {
       token: this.generateToken(user),
     };
 
-    const updatedUserData = await this.userRepository.update(userId, updatedUser);
-    if (!updatedUserData) {
+    const updateduserDTO = await this.userRepository.update(userId, updatedUser);
+    if (!updateduserDTO) {
       throw new Error('Failed to update user token');
     }
-    return updatedUserData;
+    return updateduserDTO;
   }
 
   private async updateUserSession(userId: string, user: UserDTO): Promise<UserDTO> {
@@ -140,11 +80,11 @@ class AuthService {
       expiresAt: new Date(Date.now() + this.SESSION_DURATION),
     };
 
-    const updatedUserData = await this.userRepository.update(userId, updatedUser);
-    if (!updatedUserData) {
+    const updateduserDTO = await this.userRepository.update(userId, updatedUser);
+    if (!updateduserDTO) {
       throw new Error('Failed to update user session');
     }
-    return updatedUserData;
+    return updateduserDTO;
   }
 
   public async validateSession(token: string): Promise<boolean> {
@@ -187,10 +127,6 @@ class AuthService {
       expiresAt: new Date(),
     });
   }
-
-  // public async deleteExpiredUsers(): Promise<void> {
-  //   await this.userRepository.deleteExpired();
-  // }
 }
 
 export default AuthService;

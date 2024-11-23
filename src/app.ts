@@ -8,45 +8,56 @@ import { errorHandler } from '@/middleware/errorHandler';
 import { router } from '@/routes';
 import { SERVICE_NAME } from '@walkinwatch/common/constants';
 import { EnvConfig } from '@walkinwatch/common/types';
+import { Logger } from '@walkinwatch/common/utils';
 
+import { UserRepository } from './repositories';
 import { UserRoutes } from './routes/userRoutes';
+import AuthService from './services/authService';
+import WebSocketManager from './websockets/websocketManager';
 
 class App {
+  private logger: Logger;
   private envConfig: EnvConfig;
   private expressApp: express.Application;
+  private websocketManager: WebSocketManager;
   private db: Db;
+  private userRepository: UserRepository;
+  private authService: AuthService;
 
   constructor(envConfig: EnvConfig, db: Db) {
+    this.logger = new Logger('output/app.log', ['App'], process.env.NODE_ENV !== 'production' || false);
     this.envConfig = envConfig;
     this.db = db;
-    this.expressApp = this.configureExpressApp(envConfig);
+    this.userRepository = new UserRepository(this.db);
+    this.authService = new AuthService(this.userRepository, envConfig.jwt.secret, envConfig.jwt.expiresIn);
+    this.expressApp = express();
+    this.websocketManager = new WebSocketManager(this.authService, envConfig);
+
+    this.initializeRoutes();
   }
 
-  private configureExpressApp(envConfig: EnvConfig): express.Application {
-    const expressApp = express();
-    const userRoutes = new UserRoutes(this.db);
+  private initializeRoutes(): void {
+    const userRoutes = new UserRoutes(this.userRepository);
 
-    expressApp.use(express.json());
-    expressApp.use(express.urlencoded({ extended: true }));
-    expressApp.use(
+    this.expressApp.use(express.json());
+    this.expressApp.use(express.urlencoded({ extended: true }));
+    this.expressApp.use(
       cors({
-        origin: envConfig.allowedOrigins?.split(',') || '*',
+        origin: this.envConfig.allowedOrigins?.split(',') || '*',
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
         credentials: true,
       }),
     );
     
-    expressApp.use('/api', router);
-    expressApp.use('/api/users', userRoutes.getRouter());
-    expressApp.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-    expressApp.use(errorHandler);
-
-    return expressApp;
+    this.expressApp.use('/api', router);
+    this.expressApp.use('/api/users', userRoutes.getRouter());
+    this.expressApp.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+    this.expressApp.use(errorHandler);
   }
 
   public start(): void {
     this.expressApp.listen(this.envConfig.port[SERVICE_NAME.GATEWAY_REST], () => {
-      console.log(`Server is running on port ${this.envConfig.port[SERVICE_NAME.GATEWAY_REST]}`);
+      this.logger.system(`REST server is running on port ${this.envConfig.port[SERVICE_NAME.GATEWAY_REST]}`, [], process.env.NODE_ENV !== 'production' || false);
     });
   }
 }
