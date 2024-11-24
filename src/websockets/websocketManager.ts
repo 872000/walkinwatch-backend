@@ -43,7 +43,7 @@ class WebSocketManager {
     });
   }
 
-  public addSession(ws: WebSocket, userDTO: UserDTO): void {
+  private addSession(ws: WebSocket, userDTO: UserDTO): void {
     if (!this.connectionMap.has(ws)) {
       this.logger.warn('Attempted to add session for a WebSocket that is not tracked.', ['addSession']);
       return;
@@ -60,7 +60,7 @@ class WebSocketManager {
     this.logger.log(`Session added for token: ${token.slice(0, 5)}...`, ['addSession']);
   }
 
-  public removeSession(ws: WebSocket): void {
+  private removeSession(ws: WebSocket): void {
     const token = this.connectionMap.get(ws);
     if (token) {
       this.connectionMap.delete(ws);

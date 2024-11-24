@@ -75,30 +75,73 @@ class SocketServer extends WebSocketServer {
       return;
     }
 
-    const { token } = parsedData;
-    if (!token) {
-      this.logger.error('No token found in the message', ["websocket", "controller", "onMessage"]);
-      this.sendError(ws, 'No token found');
-      return;
-    }
+    // TODO: Implement auth token
+    // const { token } = parsedData;
+    // if (!token) {
+    //   this.logger.error('No token found in the message', ["websocket", "controller", "onMessage"]);
+    //   this.sendError(ws, 'No token found');
+    //   return;
+    // }
 
     switch (parsedData.event) {
-      case WEBSOCKET_EVENT.AUTH:    
-        try {
-          const userDTO = await this.handleAuthToken(ws, token);
-          if (!userDTO) {
-            this.sendToClient(ws, JSON.stringify({ event: WEBSOCKET_EVENT.AUTH, data: { result: { success: false, error: 'Invalid token' } } }));
-            ws.close(4003, 'Authentication Failed');
-            return;
-          }
+      // case WEBSOCKET_EVENT.AUTH:
+      //   try {
+      //     const userDTO = await this.handleAuthToken(ws, token);
+      //     if (!userDTO) {
+      //       this.sendToClient(ws, JSON.stringify({ event: WEBSOCKET_EVENT.AUTH, data: { result: { success: false, error: 'Invalid token' } } }));
+      //       ws.close(4003, 'Authentication Failed');
+      //       return;
+      //     }
           
-          this.addSessionCallback(ws, userDTO);
-        } catch (error) {
-          this.logger.error(`Error handling auth token: ${error}`, ["websocket", "controller", "onMessage"]);
-          this.sendError(ws, 'Internal Server Error');
-          ws.close(1011, 'Internal Server Error');
-        }
-        break;
+      //     this.addSessionCallback(ws, userDTO);
+      //   } catch (error) {
+      //     this.logger.error(`Error handling auth token: ${error}`, ["websocket", "controller", "onMessage"]);
+      //     this.sendError(ws, 'Internal Server Error');
+      //     ws.close(1011, 'Internal Server Error');
+      //   }
+      //   break;
+      case WEBSOCKET_EVENT.CLINICS_GET:
+      try {
+        const { radius, longitude, latitude } = parsedData.data;
+        
+        // Mock data for now - this would typically come from a service
+        const clinics = [
+          {
+            name: "Clinic A",
+            waitTime: "15 min",
+            distance: "0.5 mi",
+            coordinate: {
+              latitude: 43.4695,
+              longitude: -79.6990
+            }
+          },
+          {
+            name: "Clinic B",
+            waitTime: "10 min",
+            distance: "1.2 mi",
+            coordinate: {
+              latitude: 43.4680,
+              longitude: -79.6975
+            }
+          }
+        ];
+
+        const response = {
+          event: WEBSOCKET_EVENT.CLINICS_UPDATE,
+          data: {
+            result: {
+              success: true,
+              clinics
+            }
+          }
+        };
+
+        this.sendToClient(ws, JSON.stringify(response));
+      } catch (error) {
+        this.logger.error(`Error handling get_clinics: ${error}`, ["websocket", "controller", "onMessage"]);
+        this.sendError(ws, 'Failed to fetch clinics');
+      }
+      break;
       default:
         this.logger.error(`Unknown event: ${parsedData.event}`, ["websocket", "controller", "onMessage"]);
         this.sendError(ws, 'Unknown event type');
