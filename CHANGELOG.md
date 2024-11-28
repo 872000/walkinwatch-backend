@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.1.0](https://github.com/Walk-In-Watch/walkinwatch-backend/compare/v0.0.3...v0.1.0) (2024-11-28)
+
+
+### Features
+
+* implement base controller and enhance user management flow ([6cd7732](https://github.com/Walk-In-Watch/walkinwatch-backend/commit/6cd773242bfd28af759a15dc37bf139eb94c9ef5))
+
 ### [0.0.3](https://github.com/Walk-In-Watch/walkinwatch-backend/compare/v0.0.2...v0.0.3) (2024-11-24)
 
 
