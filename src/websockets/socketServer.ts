@@ -104,24 +104,78 @@ class SocketServer extends WebSocketServer {
       try {
         const { radius, longitude, latitude } = parsedData.data;
         
-        // Mock data for now - this would typically come from a service
+        // Mock data with various wait times and distances
         const clinics = [
           {
-            name: "Clinic A",
-            waitTime: "15 min",
-            distance: "0.5 mi",
-            coordinate: {
-              latitude: 43.4695,
-              longitude: -79.6990
+            "name": "Queen's Medical & Pharmacy",
+            "waitTime": "20 min",
+            "distance": "0.5 km",
+            "coordinate": {
+              "latitude": 43.4690,
+              "longitude": -79.7000
             }
           },
           {
-            name: "Clinic B",
-            waitTime: "10 min",
-            distance: "1.2 mi",
-            coordinate: {
-              latitude: 43.4680,
-              longitude: -79.6975
+            "name": "Oakville Trafalgar Memorial Hospital",
+            "waitTime": "45 min",
+            "distance": "2.0 km",
+            "coordinate": {
+              "latitude": 43.4670,
+              "longitude": -79.6900
+            }
+          },
+          // {
+          //   "name": "Sheridan College Health Centre",
+          //   "waitTime": "10 min",
+          //   "distance": "0.1 km",
+          //   "coordinate": {
+          //     "latitude": 43.4689,
+          //     "longitude": -79.6987
+          //   }
+          // },
+          {
+            "name": "Trafalgar Medical Clinic",
+            "waitTime": "1 hour 15 min",
+            "distance": "3.5 km",
+            "coordinate": {
+              "latitude": 43.4700,
+              "longitude": -79.6800
+            }
+          },
+          {
+            "name": "Oakville Walk-In Clinic",
+            "waitTime": "30 min",
+            "distance": "4.0 km",
+            "coordinate": {
+              "latitude": 43.4650,
+              "longitude": -79.7100
+            }
+          },
+          {
+            "name": "Burlington Medical Centre",
+            "waitTime": "25 min",
+            "distance": "12.0 km",
+            "coordinate": {
+              "latitude": 43.3800,
+              "longitude": -79.7650
+            }
+          },
+          {
+            "name": "Mississauga Urgent Care",
+            "waitTime": "35 min",
+            "distance": "15.0 km",
+            "coordinate": {
+              "latitude": 43.5900,
+              "longitude": -79.6500
+            }
+          },
+          {
+            "name": "Hamilton Health Clinic",
+            "waitTime": "50 min",
+            "distance": "25.0 km",
+            "coordinate": {
+              "latitude": 43.2500,
+              "longitude": -79.8700
             }
           }
         ];

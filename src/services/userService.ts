@@ -1,18 +1,29 @@
-import { UserRepository } from '@/repositories/userRepository';
-import { UserDTO } from '@walkinwatch/common/types';
+import bcrypt from 'bcrypt';
 
+import { UserRepository } from '@/repositories/userRepository';
+import {
+  UserDTO,
+  UserRegistrationDTO,
+} from '@walkinwatch/common/types';
+
+import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
+import AuthService from './authService';
 
 export class UserService {
-  constructor(private userRepository: UserRepository) {
+  constructor(
+    private userRepository: UserRepository,
+    private authService: AuthService
+  ) {
     this.userRepository = userRepository;
+    this.authService = authService;
   }
 
-  private validateUserDTO(userDto: UserDTO): void {
-    if (!userDto.email || !this.isValidEmail(userDto.email)) {
+  private validateUserDTO(registrationDto: UserRegistrationDTO): void {
+    if (!registrationDto.email || !this.isValidEmail(registrationDto.email)) {
       throw new ValidationError('Invalid email format');
     }
-    if (!userDto.name || userDto.name.trim().length < 2) {
+    if (!registrationDto.name || registrationDto.name.trim().length < 2) {
       throw new ValidationError('Name must be at least 2 characters long');
     }
   }
@@ -26,26 +37,65 @@ export class UserService {
     return this.userRepository.findAll();
   }
 
-  public async getUserById(id: string): Promise<UserDTO | null> {
+  public async getUserById(id: string, requestingUser: UserDTO): Promise<UserDTO | null> {
+    if (!requestingUser.roles?.includes('ADMIN') && id !== requestingUser.id) {
+      throw new ForbiddenError('Access denied');
+    }
     return this.userRepository.findById(id);
   }
 
-  public async createUser(userDto: UserDTO): Promise<UserDTO> {
-    this.validateUserDTO(userDto);
-    return this.userRepository.create(userDto);
+  public async createUser(registrationDto: UserRegistrationDTO): Promise<UserDTO> {
+    this.validateUserDTO(registrationDto);
+    return this.userRepository.create(registrationDto);
   }
 
-  public async updateUser(id: string, userDto: Partial<UserDTO>): Promise<UserDTO | null> {
-    if (userDto.email && !this.isValidEmail(userDto.email)) {
-      throw new ValidationError('Invalid email format');
+  public async updateUser(userId: string, updateData: Partial<UserDTO>, requestUser: UserDTO): Promise<UserDTO | null> {
+    if (requestUser.roles?.includes('ADMIN') && requestUser.id !== userId) {
+      throw new ForbiddenError('You do not have permission to update this user');
     }
-    if (userDto.name && userDto.name.trim().length < 2) {
-      throw new ValidationError('Name must be at least 2 characters long');
-    }
-    return this.userRepository.update(id, userDto);
+
+    return this.userRepository.update(userId, updateData);
   }
 
-  public async deleteUser(id: string): Promise<void> {
-    await this.userRepository.delete(id);
+  public async deleteUser(userId: string, requestUser: UserDTO): Promise<boolean> {
+    if (requestUser.roles?.includes('ADMIN') && requestUser.id !== userId) {
+      throw new ForbiddenError('You do not have permission to delete this user');
+    }
+
+    return this.userRepository.delete(userId);
+  }
+
+  public async registerUser(registrationDto: UserRegistrationDTO): Promise<UserDTO> {
+    this.validateUserDTO(registrationDto);
+    if (!registrationDto.password || registrationDto.password.length < 8) {
+      throw new ValidationError('Password must be at least 8 characters long');
+    }
+
+    const saltRounds = 10;
+    const passwordHash = await bcrypt.hash(registrationDto.password, saltRounds);
+
+    const newUserData = {
+      name: registrationDto.name,
+      email: registrationDto.email,
+      passwordHash,
+      roles: ['USER'],
+      lastLogin: new Date()
+    };
+
+    const savedUser = await this.userRepository.create(newUserData);
+    if (!savedUser) {
+      throw new Error('Failed to create user');
+    }
+
+    return savedUser;
+  }
+
+  public async loginUser(email: string, password: string): Promise<{ token: string; user: UserDTO } | null> {
+    const loginResult = await this.authService.authenticateUser(email, password);
+    if (!loginResult) {
+      return null;
+    }
+
+    return loginResult;
   }
 } 

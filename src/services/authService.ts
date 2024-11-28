@@ -19,15 +19,27 @@ class AuthService {
     return await bcrypt.hash(password, this.SALT_ROUNDS);
   }
 
-  public async authenticateUser(email: string, password: string): Promise<string | null> {
+  public async authenticateUser(email: string, password: string): Promise<{ token: string; user: UserDTO } | null> {
     const userDTO: UserDTO | null = await this.userRepository.findByEmail(email);
 
     if (!userDTO || !userDTO.passwordHash || !(await bcrypt.compare(password, userDTO.passwordHash))) {
       return null;
     }
 
-    const updatedUser = await this.updateUserSession(userDTO.id, userDTO);
-    return this.generateToken(updatedUser);
+    const userWithoutId: Omit<UserDTO, 'id'> = {
+      email: userDTO.email,
+      name: userDTO.name,
+    };
+    
+    let updatedUser: UserDTO; 
+    const generatedToken = this.generateToken(userWithoutId);
+    updatedUser = await this.updateUserToken(userDTO.id, userWithoutId);
+    updatedUser = await this.updateUserSession(userDTO.id, userDTO);
+    
+    return {
+      token: generatedToken,
+      user: updatedUser,
+    };
   }
 
   public async authenticateWithToken(token: string): Promise<UserDTO | null> {
@@ -46,7 +58,7 @@ class AuthService {
     }
   }
 
-  private generateToken(user: UserDTO): string {
+  private generateToken(user: Omit<UserDTO, 'id'>): string {
     const payload = {
       email: user.email,
     };
@@ -62,7 +74,7 @@ class AuthService {
     }
   }
 
-  private async updateUserToken(userId: string, user: UserDTO): Promise<UserDTO> {
+  private async updateUserToken(userId: string, user: Omit<UserDTO, 'id'>): Promise<UserDTO> {
     const updatedUser: Partial<UserDTO> = {
       token: this.generateToken(user),
     };

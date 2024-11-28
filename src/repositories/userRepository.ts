@@ -22,6 +22,12 @@ export class UserRepository {
       id: user._id.toString(),
       name: user.name,
       email: user.email,
+      isAdmin: user.isAdmin,
+      roles: user.roles,
+      token: user.token,
+      passwordHash: user.passwordHash,
+      lastLogin: user.lastLogin,
+      expiresAt: user.expiresAt
     };
   }
 
@@ -40,20 +46,12 @@ export class UserRepository {
     return user ? this.mapUser(user) : null;
   }
 
-  public async create(userDto: UserDTO): Promise<UserDTO> {
-    const existingUser = await this.findByEmail(userDto.email);
-    if (existingUser) {
-      throw new DuplicateEmailError('Email already exists');
-    }
-    
-    const { id, ...userWithoutId } = userDto;
-    
-    const result = await this.collection.insertOne(userWithoutId);
-    return {
-      id: result.insertedId.toString(),
-      name: userWithoutId.name,
-      email: userWithoutId.email
-    };
+  public async create(userData: Omit<UserDTO, 'id'>): Promise<UserDTO> {
+    const result = await this.collection.insertOne(userData);
+    return this.mapUser({
+      _id: result.insertedId,
+      ...userData
+    });
   }
 
   public async update(id: string, userDto: Partial<UserDTO>): Promise<UserDTO | null> {
@@ -69,10 +67,11 @@ export class UserRepository {
       { $set: userDto },
       { returnDocument: 'after' }
     );
-    return result?.value ? this.mapUser(result.value) : null;
+    return result ? this.mapUser(result) : null;
   }
 
-  public async delete(id: string): Promise<void> {
-    await this.collection.deleteOne({ _id: new ObjectId(id) });
+  public async delete(id: string): Promise<boolean> {
+    const result = await this.collection.deleteOne({ _id: new ObjectId(id) });
+    return result.deletedCount === 1;
   }
 }

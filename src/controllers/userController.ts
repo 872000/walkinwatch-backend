@@ -1,81 +1,124 @@
 import {
-  NextFunction,
   Request,
   Response,
 } from 'express';
 
-import { DuplicateEmailError } from '../errors/duplicateEmailError';
-import { ValidationError } from '../errors/validationError';
 import { UserService } from '../services/userService';
+import { BaseController } from './baseController';
 
-export class UserController {
-  constructor(private userService: UserService) {}
+export class UserController extends BaseController {
+  constructor(private userService: UserService) {
+    super();
+  }
 
-  public async getUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  public async getUsers(req: Request, res: Response): Promise<Response> {
     try {
       const users = await this.userService.getAllUsers();
-      res.json(users);
+      return this.sendSuccess(res, users);
     } catch (error) {
-      next(error);
+      return this.sendError(res, error as Error);
     }
   }
 
-  public async getUserById(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  public async getUserById(req: Request, res: Response): Promise<Response> {
     try {
-      const user = await this.userService.getUserById(req.params.id);
+      if (!req.user) {
+        return this.sendUnauthorized(res);
+      }
+
+      const userId = req.path === '/me' ? req.user.id : req.params.id;
+      const user = await this.userService.getUserById(userId, req.user);
+      
       if (!user) {
-        return res.status(404).json({ message: 'User not found' });
+        return this.sendNotFound(res, 'User not found');
       }
-      return res.json(user);
+
+      return this.sendSuccess(res, user);
     } catch (error) {
-      next(error);
+      return this.sendError(res, error as Error);
     }
   }
 
-  public async createUser(req: Request, res: Response, next: NextFunction): Promise<void> {
+  public async registerUser(req: Request, res: Response): Promise<Response> {
     try {
-      const userDto = req.body;
-      const newUser = await this.userService.createUser(userDto);
-      res.status(201).json(newUser);
+      const registrationDto = req.body;
+      const newUser = await this.userService.registerUser(registrationDto);
+      
+      const resUser = {
+        name: newUser.name,
+        email: newUser.email,
+      };
+      
+      return this.sendSuccess(res, resUser, 201);
     } catch (error) {
-      if (error instanceof ValidationError) {
-        res.status(400).json({ message: error.message });
-        return;
-      }
-      if (error instanceof DuplicateEmailError) {
-        res.status(409).json({ message: error.message });
-        return;
-      }
-      next(error);
+      return this.sendError(res, error as Error);
     }
   }
 
-  public async updateUser(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  public async updateUser(req: Request, res: Response): Promise<Response> {
     try {
-      const updatedUser = await this.userService.updateUser(req.params.id, req.body);
+      if (!req.user) {
+        return this.sendUnauthorized(res);
+      }
+
+      const userId = req.path === '/me' ? req.user.id : req.params.id;
+      const updateData = req.body;
+      
+      const updatedUser = await this.userService.updateUser(userId, updateData, req.user);
+      
       if (!updatedUser) {
-        return res.status(404).json({ message: 'User not found' });
+        return this.sendNotFound(res, 'User not found');
       }
-      return res.json(updatedUser);
+
+      return this.sendSuccess(res, updatedUser);
     } catch (error) {
-      if (error instanceof ValidationError) {
-        res.status(400).json({ message: error.message });
-        return;
-      }
-      if (error instanceof DuplicateEmailError) {
-        res.status(409).json({ message: error.message });
-        return;
-      }
-      next(error);
+      return this.sendError(res, error as Error);
     }
   }
 
-  public async deleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
+  public async deleteUser(req: Request, res: Response): Promise<Response> {
     try {
-      await this.userService.deleteUser(req.params.id);
-      res.status(204).send();
+      if (!req.user) {
+        return this.sendUnauthorized(res);
+      }
+
+      const userId = req.path === '/me' ? req.user.id : req.params.id;
+      
+      const deleted = await this.userService.deleteUser(userId, req.user);
+      
+      if (!deleted) {
+        return this.sendNotFound(res, 'User not found');
+      }
+
+      return this.sendSuccess(res, { message: 'User successfully deleted' });
     } catch (error) {
-      next(error);
+      return this.sendError(res, error as Error);
     }
   }
-} 
+
+  public async loginUser(req: Request, res: Response): Promise<Response> {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return this.sendBadRequest(res, 'Email and password are required');
+      }
+
+      const loginResult = await this.userService.loginUser(email, password);
+      
+      if (!loginResult) {
+        return this.sendUnauthorized(res, 'Invalid email or password');
+      }
+
+      return this.sendSuccess(res, {
+        token: loginResult.token,
+        user: {
+          name: loginResult.user.name,
+          email: loginResult.user.email,
+        }
+      });
+    } catch (error) {
+      return this.sendError(res, error as Error);
+    }
+  }
+}

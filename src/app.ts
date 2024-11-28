@@ -37,7 +37,7 @@ class App {
   }
 
   private initializeRoutes(): void {
-    const userRoutes = new UserRoutes(this.userRepository);
+    const userRoutes = new UserRoutes(this.userRepository, this.authService);
 
     this.expressApp.use(express.json());
     this.expressApp.use(express.urlencoded({ extended: true }));
