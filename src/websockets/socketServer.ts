@@ -113,7 +113,14 @@ class SocketServer extends WebSocketServer {
             "coordinate": {
               "latitude": 43.4690,
               "longitude": -79.7000
-            }
+            },
+            "rating": 4.5,
+            "numberOfRatings": 128,
+            "imageURL": "https://lh3.googleusercontent.com/p/AF1QipPv3IZfZYJYWw7fZvXl5IkkBs1kP_DV7v6_wj7h=s680-w680-h510",
+            "address": "123 Queen Street, Oakville, ON L6H 2A1",
+            "isOpen": true,
+            "services": ["Walk-in Clinic", "Pharmacy", "Lab Services", "Vaccinations"],
+            "phoneNumber": "(905) 555-0123"
           },
           {
             "name": "Oakville Trafalgar Memorial Hospital",
@@ -122,17 +129,15 @@ class SocketServer extends WebSocketServer {
             "coordinate": {
               "latitude": 43.4670,
               "longitude": -79.6900
-            }
+            },
+            "rating": 4.2,
+            "numberOfRatings": 356,
+            "imageURL": "https://images.unsplash.com/photo-1587351021759-3e566b6af7cc?w=800",
+            "address": "3001 Hospital Gate, Oakville, ON L6M 0L8",
+            "isOpen": true,
+            "services": ["Emergency", "Urgent Care", "Diagnostics", "Surgery"],
+            "phoneNumber": "(905) 555-0456"
           },
-          // {
-          //   "name": "Sheridan College Health Centre",
-          //   "waitTime": "10 min",
-          //   "distance": "0.1 km",
-          //   "coordinate": {
-          //     "latitude": 43.4689,
-          //     "longitude": -79.6987
-          //   }
-          // },
           {
             "name": "Trafalgar Medical Clinic",
             "waitTime": "1 hour 15 min",
@@ -140,7 +145,14 @@ class SocketServer extends WebSocketServer {
             "coordinate": {
               "latitude": 43.4700,
               "longitude": -79.6800
-            }
+            },
+            "rating": 4.0,
+            "numberOfRatings": 89,
+            "imageURL": "https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=800",
+            "address": "1235 Trafalgar Road, Oakville, ON L6H 3P1",
+            "isOpen": true,
+            "services": ["Family Practice", "Walk-in Clinic", "Pediatrics"],
+            "phoneNumber": "(905) 555-0789"
           },
           {
             "name": "Oakville Walk-In Clinic",
@@ -149,7 +161,14 @@ class SocketServer extends WebSocketServer {
             "coordinate": {
               "latitude": 43.4650,
               "longitude": -79.7100
-            }
+            },
+            "rating": 3.8,
+            "numberOfRatings": 167,
+            "imageURL": "https://images.unsplash.com/photo-1516549655169-df83a0774514?w=800",
+            "address": "789 Kerr Street, Oakville, ON L6K 3C6",
+            "isOpen": true,
+            "services": ["Walk-in Clinic", "Minor Procedures", "Vaccinations"],
+            "phoneNumber": "(905) 555-0321"
           },
           {
             "name": "Burlington Medical Centre",
@@ -158,7 +177,14 @@ class SocketServer extends WebSocketServer {
             "coordinate": {
               "latitude": 43.3800,
               "longitude": -79.7650
-            }
+            },
+            "rating": 4.3,
+            "numberOfRatings": 234,
+            "imageURL": "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=800",
+            "address": "456 Guelph Line, Burlington, ON L7R 3M4",
+            "isOpen": true,
+            "services": ["Walk-in Clinic", "Family Practice", "Lab Services", "X-Ray"],
+            "phoneNumber": "(905) 555-9876"
           },
           {
             "name": "Mississauga Urgent Care",
@@ -167,7 +193,14 @@ class SocketServer extends WebSocketServer {
             "coordinate": {
               "latitude": 43.5900,
               "longitude": -79.6500
-            }
+            },
+            "rating": 4.1,
+            "numberOfRatings": 412,
+            "imageURL": "https://images.unsplash.com/photo-1519494080410-f9aa76cb4283?w=800",
+            "address": "2345 Hurontario Street, Mississauga, ON L5B 2E6",
+            "isOpen": true,
+            "services": ["Urgent Care", "X-Ray", "Lab Services", "Minor Surgery"],
+            "phoneNumber": "(905) 555-6543"
           },
           {
             "name": "Hamilton Health Clinic",
@@ -176,7 +209,14 @@ class SocketServer extends WebSocketServer {
             "coordinate": {
               "latitude": 43.2500,
               "longitude": -79.8700
-            }
+            },
+            "rating": 3.9,
+            "numberOfRatings": 178,
+            "imageURL": "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800",
+            "address": "567 Main Street West, Hamilton, ON L8P 1K6",
+            "isOpen": true,
+            "services": ["Walk-in Clinic", "Family Practice", "Pediatrics", "Mental Health"],
+            "phoneNumber": "(905) 555-8765"
           }
         ];
 
