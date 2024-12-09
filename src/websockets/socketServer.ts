@@ -103,6 +103,8 @@ class SocketServer extends WebSocketServer {
       case WEBSOCKET_EVENT.CLINICS_GET:
       try {
         const { radius, longitude, latitude } = parsedData.data;
+
+        const date = new Date().toISOString();
         
         // Mock data with various wait times and distances
         const clinics = [
@@ -120,7 +122,29 @@ class SocketServer extends WebSocketServer {
             "address": "123 Queen Street, Oakville, ON L6H 2A1",
             "isOpen": true,
             "services": ["Walk-in Clinic", "Pharmacy", "Lab Services", "Vaccinations"],
-            "phoneNumber": "(905) 555-0123"
+            "phoneNumber": "(905) 555-0123",
+            "availableTimeSlots": [
+              {
+                "date": date,
+                "time": "9:00 AM",
+                "isAvailable": true
+              },
+              {
+                "date": date,
+                "time": "9:30 AM",
+                "isAvailable": true
+              },
+              {
+                "date": date,
+                "time": "10:00 AM",
+                "isAvailable": true
+              },
+              {
+                "date": date,
+                "time": "10:30 AM",
+                "isAvailable": true
+              }
+            ]
           },
           {
             "name": "Oakville Trafalgar Memorial Hospital",
