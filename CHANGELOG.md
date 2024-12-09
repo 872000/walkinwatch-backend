@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.2.0](https://github.com/Walk-In-Watch/walkinwatch-backend/compare/v0.1.0...v0.2.0) (2024-12-09)
+
+
+### Features
+
+* enhance health facility data with additional details ([42b23ec](https://github.com/Walk-In-Watch/walkinwatch-backend/commit/42b23ec4b846dae17d5f338e629dd20f3aab64a4))
+* integrate appointment routes, services, and repository ([6923139](https://github.com/Walk-In-Watch/walkinwatch-backend/commit/69231396cd63bdb3488019ee325c97c57588c240))
+
 ## [0.1.0](https://github.com/Walk-In-Watch/walkinwatch-backend/compare/v0.0.3...v0.1.0) (2024-11-28)
 
 
