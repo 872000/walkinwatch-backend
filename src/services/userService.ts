@@ -65,7 +65,7 @@ export class UserService {
     return this.userRepository.delete(userId);
   }
 
-  public async registerUser(registrationDto: UserRegistrationDTO): Promise<UserDTO> {
+  public async registerUser(registrationDto: UserRegistrationDTO): Promise<{ token: string; user: UserDTO } | null> {
     this.validateUserDTO(registrationDto);
     if (!registrationDto.password || registrationDto.password.length < 8) {
       throw new ValidationError('Password must be at least 8 characters long');
@@ -87,7 +87,12 @@ export class UserService {
       throw new Error('Failed to create user');
     }
 
-    return savedUser;
+    const loginResult = await this.loginUser(registrationDto.email, registrationDto.password);
+    if (!loginResult) {
+      throw new Error('Failed to login user');
+    }
+
+    return loginResult;
   }
 
   public async loginUser(email: string, password: string): Promise<{ token: string; user: UserDTO } | null> {

@@ -44,12 +44,17 @@ export class UserController extends BaseController {
       const registrationDto = req.body;
       const newUser = await this.userService.registerUser(registrationDto);
       
-      const resUser = {
-        name: newUser.name,
-        email: newUser.email,
-      };
-      
-      return this.sendSuccess(res, resUser, 201);
+      if (!newUser) {
+        return this.sendBadRequest(res, 'Failed to register user');
+      }
+
+      return this.sendSuccess(res, {
+        token: newUser.token,
+        user: {
+          name: newUser.user.name,
+          email: newUser.user.email,
+        }
+      }, 201);
     } catch (error) {
       return this.sendError(res, error as Error);
     }
