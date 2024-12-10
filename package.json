@@ -1,6 +1,6 @@
 {
   "name": "walkinwatch-backend",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "dependencies": {
     "@types/bcrypt": "^5.0.2",
     "@types/jsonwebtoken": "^9.0.7",
