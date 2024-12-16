@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.3.0](https://github.com/Walk-In-Watch/walkinwatch-backend/compare/v0.2.1...v0.3.0) (2024-12-16)
+
+
+### Features
+
+* add analytics module and enhance appointment management ([5fa467e](https://github.com/Walk-In-Watch/walkinwatch-backend/commit/5fa467e22180c2a50245bfcb531dc4d5ee1469b1))
+
 ### [0.2.1](https://github.com/Walk-In-Watch/walkinwatch-backend/compare/v0.2.0...v0.2.1) (2024-12-10)
 
 ## [0.2.0](https://github.com/Walk-In-Watch/walkinwatch-backend/compare/v0.1.0...v0.2.0) (2024-12-09)

@@ -98,7 +98,6 @@ export class AnalyticsService {
       }
     }
 
-    // Calculate daily average wait times
     const entries = Array.from(dailyMetrics.entries());
     for (let i = 0; i < entries.length; i++) {
       const [dateKey, metrics] = entries[i];
@@ -109,13 +108,11 @@ export class AnalyticsService {
       metrics.peakHours = this.calculatePeakHours(dailyAppointments);
     }
 
-    // Calculate weekly trends
     const totalDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 3600 * 24));
     const totalAppointments = appointments.length;
     const cancelledAppointments = appointments.filter(a => a.status === 'CANCELLED').length;
     const overallAverageWaitTime = this.calculateAverageWaitTime(appointments);
 
-    // Find busy days
     const appointmentsByDay = new Map<string, number>();
     appointments.forEach(appointment => {
       const day = new Date(appointment.date).toLocaleDateString('en-US', { weekday: 'long' });
