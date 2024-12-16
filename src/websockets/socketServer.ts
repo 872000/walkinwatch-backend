@@ -14,6 +14,12 @@ type RemoveSessionCallback = (ws: WebSocket) => void;
 
 type NewConnectionCallback = (ws: WebSocket) => void;
 
+type TimeSlot = {
+  date: string;
+  time: string;
+  isAvailable: boolean;
+};
+
 class SocketServer extends WebSocketServer {
   private authService: AuthService;
 
@@ -104,11 +110,43 @@ class SocketServer extends WebSocketServer {
       try {
         const { radius, longitude, latitude } = parsedData.data;
 
-        const date = new Date().toISOString();
-        
-        // Mock data with various wait times and distances
+        const generateTimeSlots = (date: string) => {
+          if (Math.random() < 0.3) {
+            return [];
+          }
+
+          const slots: TimeSlot[] = [];
+          const times = [
+            '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', 
+            '10:30 AM', '11:00 AM', '11:30 AM', '1:00 PM', '1:30 PM',
+            '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM'
+          ];
+          
+          times.forEach(time => {
+            if (Math.random() > 0.7) {
+              slots.push({
+                date,
+                time,
+                isAvailable: true
+              });
+            }
+          });
+          return slots;
+        };
+
+        const getClinicTimeSlots = () => {
+          const slots = [];
+          for (let i = 0; i < 7; i++) {
+            const date = new Date();
+            date.setDate(date.getDate() + i);
+            slots.push(...generateTimeSlots(date.toISOString()));
+          }
+          return slots;
+        };
+
         const clinics = [
           {
+            "id": "1",
             "name": "Queen's Medical & Pharmacy",
             "waitTime": "20 min",
             "distance": "0.5 km",
@@ -123,30 +161,10 @@ class SocketServer extends WebSocketServer {
             "isOpen": true,
             "services": ["Walk-in Clinic", "Pharmacy", "Lab Services", "Vaccinations"],
             "phoneNumber": "(905) 555-0123",
-            "availableTimeSlots": [
-              {
-                "date": date,
-                "time": "9:00 AM",
-                "isAvailable": true
-              },
-              {
-                "date": date,
-                "time": "9:30 AM",
-                "isAvailable": true
-              },
-              {
-                "date": date,
-                "time": "10:00 AM",
-                "isAvailable": true
-              },
-              {
-                "date": date,
-                "time": "10:30 AM",
-                "isAvailable": true
-              }
-            ]
+            "availableTimeSlots": getClinicTimeSlots()
           },
           {
+            "id": "2",
             "name": "Oakville Trafalgar Memorial Hospital",
             "waitTime": "45 min",
             "distance": "2.0 km",
@@ -160,9 +178,11 @@ class SocketServer extends WebSocketServer {
             "address": "3001 Hospital Gate, Oakville, ON L6M 0L8",
             "isOpen": true,
             "services": ["Emergency", "Urgent Care", "Diagnostics", "Surgery"],
-            "phoneNumber": "(905) 555-0456"
+            "phoneNumber": "(905) 555-0456",
+            "availableTimeSlots": getClinicTimeSlots()
           },
           {
+            "id": "3",
             "name": "Trafalgar Medical Clinic",
             "waitTime": "1 hour 15 min",
             "distance": "3.5 km",
@@ -176,9 +196,11 @@ class SocketServer extends WebSocketServer {
             "address": "1235 Trafalgar Road, Oakville, ON L6H 3P1",
             "isOpen": true,
             "services": ["Family Practice", "Walk-in Clinic", "Pediatrics"],
-            "phoneNumber": "(905) 555-0789"
+            "phoneNumber": "(905) 555-0789",
+            "availableTimeSlots": getClinicTimeSlots()
           },
           {
+            "id": "4",
             "name": "Oakville Walk-In Clinic",
             "waitTime": "30 min",
             "distance": "4.0 km",
@@ -192,9 +214,11 @@ class SocketServer extends WebSocketServer {
             "address": "789 Kerr Street, Oakville, ON L6K 3C6",
             "isOpen": true,
             "services": ["Walk-in Clinic", "Minor Procedures", "Vaccinations"],
-            "phoneNumber": "(905) 555-0321"
+            "phoneNumber": "(905) 555-0321",
+            "availableTimeSlots": getClinicTimeSlots()
           },
           {
+            "id": "5",
             "name": "Burlington Medical Centre",
             "waitTime": "25 min",
             "distance": "12.0 km",
@@ -208,9 +232,11 @@ class SocketServer extends WebSocketServer {
             "address": "456 Guelph Line, Burlington, ON L7R 3M4",
             "isOpen": true,
             "services": ["Walk-in Clinic", "Family Practice", "Lab Services", "X-Ray"],
-            "phoneNumber": "(905) 555-9876"
+            "phoneNumber": "(905) 555-9876",
+            "availableTimeSlots": getClinicTimeSlots()
           },
           {
+            "id": "6",
             "name": "Mississauga Urgent Care",
             "waitTime": "35 min",
             "distance": "15.0 km",
@@ -224,9 +250,11 @@ class SocketServer extends WebSocketServer {
             "address": "2345 Hurontario Street, Mississauga, ON L5B 2E6",
             "isOpen": true,
             "services": ["Urgent Care", "X-Ray", "Lab Services", "Minor Surgery"],
-            "phoneNumber": "(905) 555-6543"
+            "phoneNumber": "(905) 555-6543",
+            "availableTimeSlots": getClinicTimeSlots()
           },
           {
+            "id": "7",
             "name": "Hamilton Health Clinic",
             "waitTime": "50 min",
             "distance": "25.0 km",
@@ -240,7 +268,8 @@ class SocketServer extends WebSocketServer {
             "address": "567 Main Street West, Hamilton, ON L8P 1K6",
             "isOpen": true,
             "services": ["Walk-in Clinic", "Family Practice", "Pediatrics", "Mental Health"],
-            "phoneNumber": "(905) 555-8765"
+            "phoneNumber": "(905) 555-8765",
+            "availableTimeSlots": getClinicTimeSlots()
           }
         ];
 

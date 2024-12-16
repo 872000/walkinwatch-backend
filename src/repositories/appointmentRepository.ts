@@ -16,15 +16,10 @@ export class AppointmentRepository {
   }
 
   private mapAppointment(appointment: WithId<Document>): AppointmentDTO {
+    const { _id, ...appointmentWithoutId } = appointment as WithId<Document> & Omit<AppointmentDTO, 'id'>;
     return {
-      id: appointment._id.toString(),
-      clinicId: appointment.clinicId,
-      userId: appointment.userId,
-      date: appointment.date,
-      timeSlot: appointment.timeSlot,
-      status: appointment.status,
-      createdAt: appointment.createdAt,
-      updatedAt: appointment.updatedAt
+      id: _id.toString(),
+      ...appointmentWithoutId
     };
   }
 
@@ -64,5 +59,21 @@ export class AppointmentRepository {
   public async delete(id: string): Promise<boolean> {
     const result = await this.collection.deleteOne({ _id: new ObjectId(id) });
     return result.deletedCount === 1;
+  }
+
+  public async findByClinicIdAndDateRange(
+    clinicId: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<AppointmentDTO[]> {
+    const appointments = await this.collection.find({
+      clinicId,
+      date: {
+        $gte: startDate,
+        $lte: endDate
+      }
+    }).toArray();
+    
+    return appointments.map(this.mapAppointment);
   }
 } 

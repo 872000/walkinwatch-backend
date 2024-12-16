@@ -94,4 +94,59 @@ export class AppointmentController extends BaseController {
       return this.sendError(res, error as Error);
     }
   }
+
+  public async checkIn(req: Request, res: Response): Promise<Response> {
+    try {
+      if (!req.user) {
+        return this.sendUnauthorized(res);
+      }
+
+      const appointment = await this.appointmentService.checkIn(req.params.id, req.user.id);
+
+      if (!appointment) {
+        return this.sendNotFound(res, 'Appointment not found');
+      }
+
+      return this.sendSuccess(res, appointment);
+    } catch (error) {
+      return this.sendError(res, error as Error);
+    }
+  }
+
+  public async startService(req: Request, res: Response): Promise<Response> {
+    try {
+      if (!req.user) {
+        return this.sendUnauthorized(res);
+      }
+
+      const appointment = await this.appointmentService.startService(req.params.id);
+
+      if (!appointment) {
+        return this.sendNotFound(res, 'Appointment not found');
+      }
+
+      return this.sendSuccess(res, appointment);
+    } catch (error) {
+      return this.sendError(res, error as Error);
+    }
+  }
+
+  public async setWaitTime(req: Request, res: Response): Promise<Response> {
+    try {
+      if (!req.user) {
+        return this.sendUnauthorized(res);
+      }
+
+      const waitTime = req.body.waitTime || 30;
+      const appointment = await this.appointmentService.setWaitTime(req.params.id, waitTime, req.user, req.body.force);
+
+      if (!appointment) {
+        return this.sendNotFound(res, 'Appointment not found');
+      }
+
+      return this.sendSuccess(res, appointment);
+    } catch (error) {
+      return this.sendError(res, error as Error);
+    }
+  }
 } 
