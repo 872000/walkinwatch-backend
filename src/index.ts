@@ -8,7 +8,7 @@ import { envConfig } from './config/env';
 
 export async function initializeDatabase(mongoUrl: string): Promise<Db> {
   const client = await MongoClient.connect(mongoUrl);
-  return client.db();
+  return client.db(envConfig.mongo.database);
 }
 
 async function startServer() {

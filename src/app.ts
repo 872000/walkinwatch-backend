@@ -13,11 +13,17 @@ import { Logger } from '@walkinwatch/common/utils';
 import { AnalyticsController } from './controllers/analyticsController';
 import { UserRepository } from './repositories';
 import { AppointmentRepository } from './repositories/appointmentRepository';
+import { WalkInRepository } from './repositories/walkInRepository';
+import { WaitTimeRepository } from './repositories/waitTimeRepository';
 import { AnalyticsRoutes } from './routes/analyticsRoutes';
 import { AppointmentRoutes } from './routes/appointmentRoutes';
+import { WalkInRoutes } from './routes/walkInRoutes';
+import { WaitTimeRoutes } from './routes/waitTimeRoutes';
 import { UserRoutes } from './routes/userRoutes';
 import { AnalyticsService } from './services/analyticsService';
 import { AppointmentService } from './services/appointmentService';
+import { WalkInService } from './services/walkInService';
+import { WaitTimeService } from './services/waitTimeService';
 import AuthService from './services/authService';
 import WebSocketManager from './websockets/websocketManager';
 
@@ -30,7 +36,11 @@ class App {
   private userRepository: UserRepository;
   private authService: AuthService;
   private appointmentRepository: AppointmentRepository;
+  private walkInRepository: WalkInRepository;
+  private waitTimeRepository: WaitTimeRepository;
   private appointmentService: AppointmentService;
+  private walkInService: WalkInService;
+  private waitTimeService: WaitTimeService;
   private analyticsService: AnalyticsService;
 
   constructor(envConfig: EnvConfig, db: Db) {
@@ -42,7 +52,11 @@ class App {
     this.expressApp = express();
     this.websocketManager = new WebSocketManager(this.authService, envConfig);
     this.appointmentRepository = new AppointmentRepository(this.db);
+    this.walkInRepository = new WalkInRepository(this.db);
+    this.waitTimeRepository = new WaitTimeRepository(this.db);
     this.appointmentService = new AppointmentService(this.appointmentRepository);
+    this.walkInService = new WalkInService(this.walkInRepository);
+    this.waitTimeService = new WaitTimeService(this.waitTimeRepository);
     this.analyticsService = new AnalyticsService(this.appointmentRepository);
 
     this.initializeRoutes();
@@ -51,6 +65,8 @@ class App {
   private initializeRoutes(): void {
     const userRoutes = new UserRoutes(this.userRepository, this.authService);
     const appointmentRoutes = new AppointmentRoutes(this.appointmentService, this.authService);
+    const walkInRoutes = new WalkInRoutes(this.walkInService, this.authService);
+    const waitTimeRoutes = new WaitTimeRoutes(this.waitTimeService, this.authService);
     const analyticsController = new AnalyticsController(this.analyticsService);
     const analyticsRoutes = new AnalyticsRoutes(analyticsController, this.authService);
 
@@ -58,15 +74,31 @@ class App {
     this.expressApp.use(express.urlencoded({ extended: true }));
     this.expressApp.use(
       cors({
-        origin: this.envConfig.allowedOrigins?.split(',') || '*',
-        methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+        origin: (origin, callback) => {
+          // Allow requests with no origin (like mobile apps or Postman)
+          if (!origin) return callback(null, true);
+
+          const allowedOrigins = this.envConfig.allowedOrigins
+            ?.split(',')
+            .map(o => o.trim()) || ['*'];
+
+          if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+            callback(null, true);
+          } else {
+            callback(new Error('Not allowed by CORS'));
+          }
+        },
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
         credentials: true,
+        allowedHeaders: ['Content-Type', 'Authorization'],
       }),
     );
     
     this.expressApp.use('/api', router);
     this.expressApp.use('/api/users', userRoutes.getRouter());
     this.expressApp.use('/api/appointments', appointmentRoutes.getRouter());
+    this.expressApp.use('/api/walk-ins', walkInRoutes.getRouter());
+    this.expressApp.use('/api/wait-times', waitTimeRoutes.getRouter());
     this.expressApp.use('/api/analytics', analyticsRoutes.getRouter());
     this.expressApp.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
     this.expressApp.use(errorHandler);

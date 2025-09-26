@@ -1,6 +1,8 @@
-import { Router } from 'express';
+import { Request, Response, Router } from 'express';
 
 import AuthService from '@/services/authService';
+import type { AppointmentStatus } from '@walkinwatch/common/types';
+
 
 import { AppointmentController } from '../controllers/appointmentController';
 import { authMiddleware } from '../middleware/authMiddleware';
@@ -281,16 +283,23 @@ export class AppointmentRoutes {
   private initializeRoutes(): void {
     this.router.use(authMiddleware(this.authService));
 
+    const withStatus = (status: AppointmentStatus) => (req: Request, res: Response) => {
+      req.body = { ...(req.body || {}), status };
+      return this.appointmentController.updateStatus(req, res);
+    };
+
     this.router.post('/', this.appointmentController.createAppointment.bind(this.appointmentController));
     this.router.get('/', this.appointmentController.getAppointments.bind(this.appointmentController));
     this.router.get('/:id', this.appointmentController.getAppointmentById.bind(this.appointmentController));
     this.router.put('/:id', this.appointmentController.updateAppointment.bind(this.appointmentController));
-    this.router.delete('/:id', this.appointmentController.cancelAppointment.bind(this.appointmentController));
-    
-    this.router.post('/:id/check-in', this.appointmentController.checkIn.bind(this.appointmentController));
-    this.router.post('/:id/start-service', this.appointmentController.startService.bind(this.appointmentController));
+    this.router.patch('/:id/status', this.appointmentController.updateStatus.bind(this.appointmentController));
+
+    this.router.post('/:id/check-in', withStatus('CHECKED_IN'));
+    this.router.post('/:id/start-service', withStatus('IN_SESSION'));
+    this.router.post('/:id/complete', withStatus('COMPLETED'));
+    this.router.post('/:id/cancel', withStatus('CANCELLED'));
     this.router.post(
-      '/:id/set-wait-time', 
+      '/:id/set-wait-time',
       this.appointmentController.setWaitTime.bind(this.appointmentController)
     );
   }

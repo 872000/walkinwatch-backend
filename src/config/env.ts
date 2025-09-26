@@ -5,7 +5,7 @@ import path from 'path';
 import { SERVICE_NAME } from '@walkinwatch/common/constants';
 import { EnvConfig } from '@walkinwatch/common/types';
 
-dotenvConfig({ path: path.resolve(__dirname, '../.env') });
+dotenvConfig({ path: path.resolve(__dirname, '../../.env') });
 
 // Determine environment for conditional validation
 const currentEnv = process.env.NODE_ENV || 'development';
@@ -80,4 +80,3 @@ export const envConfig: EnvConfig = {
     [SERVICE_NAME.GATEWAY_WS]: envVars.GATEWAY_WS_PATH as string,
   },
 };
-

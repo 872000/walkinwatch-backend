@@ -28,7 +28,7 @@ export class AnalyticsService {
     const hourCounts = new Map<number, number>();
     
     appointments.forEach(appointment => {
-      const hour = new Date(appointment.date).getHours();
+      const hour = appointment.startTime instanceof Date ? appointment.startTime.getHours() : new Date(appointment.startTime).getHours();
       hourCounts.set(hour, (hourCounts.get(hour) || 0) + 1);
     });
 
@@ -47,7 +47,7 @@ export class AnalyticsService {
       return 0;
     }
 
-    const totalWaitTime = completedAppointments.reduce((sum, appointment) => {
+    const totalWaitTime = completedAppointments.reduce((sum: number, appointment: AppointmentDTO) => {
       const waitTimeInMinutes = appointment.serviceStartTime && appointment.checkInTime
         ? Math.floor((appointment.serviceStartTime.getTime() - appointment.checkInTime.getTime()) / (1000 * 60))
         : 0;
@@ -68,7 +68,7 @@ export class AnalyticsService {
     
     for (let i = 0; i < appointments.length; i++) {
       const appointment = appointments[i];
-      const dateKey = new Date(appointment.date).toISOString().split('T')[0];
+      const dateKey = (appointment.startTime instanceof Date ? appointment.startTime : new Date(appointment.startTime)).toISOString().split('T')[0];
       
       if (!dailyMetrics.has(dateKey)) {
         dailyMetrics.set(dateKey, {
@@ -102,7 +102,7 @@ export class AnalyticsService {
     for (let i = 0; i < entries.length; i++) {
       const [dateKey, metrics] = entries[i];
       const dailyAppointments = appointments.filter(
-        app => new Date(app.date).toISOString().split('T')[0] === dateKey
+        (app: AppointmentDTO) => (app.startTime instanceof Date ? app.startTime : new Date(app.startTime)).toISOString().split('T')[0] === dateKey
       );
       metrics.averageWaitTime = this.calculateAverageWaitTime(dailyAppointments);
       metrics.peakHours = this.calculatePeakHours(dailyAppointments);
@@ -114,8 +114,9 @@ export class AnalyticsService {
     const overallAverageWaitTime = this.calculateAverageWaitTime(appointments);
 
     const appointmentsByDay = new Map<string, number>();
-    appointments.forEach(appointment => {
-      const day = new Date(appointment.date).toLocaleDateString('en-US', { weekday: 'long' });
+    appointments.forEach((appointment) => {
+      const ref = appointment.startTime instanceof Date ? appointment.startTime : new Date(appointment.startTime);
+      const day = ref.toLocaleDateString('en-US', { weekday: 'long' });
       appointmentsByDay.set(day, (appointmentsByDay.get(day) || 0) + 1);
     });
 
