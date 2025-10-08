@@ -3,6 +3,8 @@ import {
   Response,
 } from 'express';
 
+import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
+
 import { AppointmentService } from '../services/appointmentService';
 import { BaseController } from './baseController';
 
@@ -30,7 +32,8 @@ export class AppointmentController extends BaseController {
         return this.sendUnauthorized(res);
       }
 
-      const appointments = await this.appointmentService.getUserAppointments(req.user.id, req.user);
+      const clinicId = (req.query.clinicId as string) ?? DEFAULT_CLINIC_ID;
+      const appointments = await this.appointmentService.getClinicAppointments(clinicId);
       return this.sendSuccess(res, appointments);
     } catch (error) {
       return this.sendError(res, error as Error);
@@ -43,8 +46,8 @@ export class AppointmentController extends BaseController {
         return this.sendUnauthorized(res);
       }
 
-      const appointment = await this.appointmentService.getAppointmentById(req.params.id, req.user);
-      
+      const appointment = await this.appointmentService.getById(req.params.id, req.user);
+
       if (!appointment) {
         return this.sendNotFound(res, 'Appointment not found');
       }
@@ -64,7 +67,7 @@ export class AppointmentController extends BaseController {
       const appointment = await this.appointmentService.updateAppointment(
         req.params.id,
         req.body,
-        req.user
+        req.user,
       );
 
       if (!appointment) {
@@ -77,49 +80,17 @@ export class AppointmentController extends BaseController {
     }
   }
 
-  public async cancelAppointment(req: Request, res: Response): Promise<Response> {
+  public async updateStatus(req: Request, res: Response): Promise<Response> {
     try {
       if (!req.user) {
         return this.sendUnauthorized(res);
       }
 
-      const appointment = await this.appointmentService.cancelAppointment(req.params.id, req.user);
-
-      if (!appointment) {
-        return this.sendNotFound(res, 'Appointment not found');
-      }
-
-      return this.sendSuccess(res, appointment);
-    } catch (error) {
-      return this.sendError(res, error as Error);
-    }
-  }
-
-  public async checkIn(req: Request, res: Response): Promise<Response> {
-    try {
-      if (!req.user) {
-        return this.sendUnauthorized(res);
-      }
-
-      const appointment = await this.appointmentService.checkIn(req.params.id, req.user.id);
-
-      if (!appointment) {
-        return this.sendNotFound(res, 'Appointment not found');
-      }
-
-      return this.sendSuccess(res, appointment);
-    } catch (error) {
-      return this.sendError(res, error as Error);
-    }
-  }
-
-  public async startService(req: Request, res: Response): Promise<Response> {
-    try {
-      if (!req.user) {
-        return this.sendUnauthorized(res);
-      }
-
-      const appointment = await this.appointmentService.startService(req.params.id);
+      const appointment = await this.appointmentService.updateStatus(
+        req.params.id,
+        req.body.status,
+        req.user,
+      );
 
       if (!appointment) {
         return this.sendNotFound(res, 'Appointment not found');
@@ -137,8 +108,11 @@ export class AppointmentController extends BaseController {
         return this.sendUnauthorized(res);
       }
 
-      const waitTime = req.body.waitTime || 30;
-      const appointment = await this.appointmentService.setWaitTime(req.params.id, waitTime, req.user, req.body.force);
+      const appointment = await this.appointmentService.setWaitTime(
+        req.params.id,
+        Number(req.body.waitTime ?? 0),
+        req.user,
+      );
 
       if (!appointment) {
         return this.sendNotFound(res, 'Appointment not found');
@@ -149,4 +123,4 @@ export class AppointmentController extends BaseController {
       return this.sendError(res, error as Error);
     }
   }
-} 
+}

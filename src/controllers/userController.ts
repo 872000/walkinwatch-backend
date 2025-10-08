@@ -5,6 +5,11 @@ import {
 
 import { UserService } from '../services/userService';
 import { BaseController } from './baseController';
+import {
+  getSessionCookieClearOptions,
+  getSessionCookieOptions,
+  SESSION_COOKIE_NAME,
+} from '../config/authConfig';
 
 export class UserController extends BaseController {
   constructor(private userService: UserService) {
@@ -51,9 +56,12 @@ export class UserController extends BaseController {
       return this.sendSuccess(res, {
         token: newUser.token,
         user: {
+          id: newUser.user.id,
           name: newUser.user.name,
           email: newUser.user.email,
-        }
+          roles: newUser.user.roles ?? [],
+          isAdmin: newUser.user.isAdmin ?? false,
+        },
       }, 201);
     } catch (error) {
       return this.sendError(res, error as Error);
@@ -115,13 +123,34 @@ export class UserController extends BaseController {
         return this.sendUnauthorized(res, 'Invalid email or password');
       }
 
+      res.cookie(SESSION_COOKIE_NAME, loginResult.token, getSessionCookieOptions());
+
       return this.sendSuccess(res, {
         token: loginResult.token,
         user: {
+          id: loginResult.user.id,
           name: loginResult.user.name,
           email: loginResult.user.email,
-        }
+          roles: loginResult.user.roles ?? [],
+          isAdmin: loginResult.user.isAdmin ?? false,
+        },
       });
+    } catch (error) {
+      return this.sendError(res, error as Error);
+    }
+  }
+
+  public async logoutUser(req: Request, res: Response): Promise<Response> {
+    try {
+      const currentUser = req.user;
+
+      res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieClearOptions());
+
+      if (currentUser) {
+        await this.userService.logoutUser(currentUser.id);
+      }
+
+      return this.sendSuccess(res, { success: true });
     } catch (error) {
       return this.sendError(res, error as Error);
     }

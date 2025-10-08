@@ -31,13 +31,13 @@ class AuthService {
       name: userDTO.name,
     };
     
-    let updatedUser: UserDTO; 
-    const generatedToken = this.generateToken(userWithoutId);
-    updatedUser = await this.updateUserToken(userDTO.id, userWithoutId);
+    const token = this.generateToken(userWithoutId);
+    let updatedUser: UserDTO;
+    updatedUser = await this.updateUserToken(userDTO.id, token);
     updatedUser = await this.updateUserSession(userDTO.id, userDTO);
-    
+
     return {
-      token: generatedToken,
+      token,
       user: updatedUser,
     };
   }
@@ -47,7 +47,12 @@ class AuthService {
       const decoded = jwt.verify(token, this.jwtSecret) as jwt.JwtPayload;
       const user = await this.userRepository.findByEmail(decoded.email);
 
-      if (!user) {
+      if (!user || user.token !== token) {
+        return null;
+      }
+
+      if (user.expiresAt && user.expiresAt < new Date()) {
+        await this.logoutUser(user.id);
         return null;
       }
 
@@ -62,7 +67,9 @@ class AuthService {
     const payload = {
       email: user.email,
     };
-    return jwt.sign(payload, this.jwtSecret, { expiresIn: this.jwtExpiresIn });
+    return jwt.sign(payload, this.jwtSecret, {
+      expiresIn: this.jwtExpiresIn as any,
+    });
   }
 
   public validateToken(token: string): boolean {
@@ -74,9 +81,9 @@ class AuthService {
     }
   }
 
-  private async updateUserToken(userId: string, user: Omit<UserDTO, 'id'>): Promise<UserDTO> {
+  private async updateUserToken(userId: string, token: string): Promise<UserDTO> {
     const updatedUser: Partial<UserDTO> = {
-      token: this.generateToken(user),
+      token,
     };
 
     const updateduserDTO = await this.userRepository.update(userId, updatedUser);
@@ -138,6 +145,25 @@ class AuthService {
       token: undefined,
       expiresAt: new Date(),
     });
+  }
+
+  public async createSessionForUser(user: UserDTO): Promise<{ token: string; user: UserDTO }> {
+    if (!user.email || !user.name) {
+      throw new Error('User must have email and name to create a session');
+    }
+
+    const token = this.generateToken({
+      email: user.email,
+      name: user.name,
+    });
+
+    let updatedUser = await this.updateUserToken(user.id, token);
+    updatedUser = await this.updateUserSession(updatedUser.id, updatedUser);
+
+    return {
+      token,
+      user: updatedUser,
+    };
   }
 }
 

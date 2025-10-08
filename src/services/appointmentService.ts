@@ -1,5 +1,8 @@
 import {
   AppointmentDTO,
+  AppointmentStatus,
+  CreateAppointmentDTO,
+  UpdateAppointmentDTO,
   UserDTO,
 } from '@walkinwatch/common/types';
 
@@ -7,220 +10,144 @@ import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
 import { AppointmentRepository } from '../repositories/appointmentRepository';
 
+const MANAGE_ROLES = ['ADMIN', 'STAFF'];
+
 export class AppointmentService {
   constructor(private appointmentRepository: AppointmentRepository) {}
 
-  private validateAppointment(date: Date, timeSlot: string): Date {
-    const timeFormat24h = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
-    const timeFormat12h = /^(1[0-2]|0?[1-9]):[0-5][0-9]\s*(AM|PM|am|pm)$/;
-    
-    if (!timeSlot.match(timeFormat24h) && !timeSlot.match(timeFormat12h)) {
-      throw new ValidationError('Invalid time slot format. Use either 24-hour format (e.g., "14:30") or 12-hour format (e.g., "2:30 PM")');
+  private parseStartTime(startTime: string | Date): Date {
+    const parsed = startTime instanceof Date ? startTime : new Date(startTime);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new ValidationError('Invalid start time. Provide an ISO-8601 timestamp.');
     }
-
-    const appointmentDateTime = new Date(date);
-    const [hours, minutes] = this.parseTimeSlot(timeSlot);
-    appointmentDateTime.setHours(hours, minutes, 0, 0);
-
-    const currentDateTime = new Date();
-    
-    if (appointmentDateTime < currentDateTime) {
-        throw new ValidationError('Cannot book appointments in the past');
-    }
-
-    return appointmentDateTime;
+    return parsed;
   }
 
-  private parseTimeSlot(timeSlot: string): [number, number] {
-    let hours: number;
-    let minutes: number;
-
-    if (timeSlot.toLowerCase().includes('am') || timeSlot.toLowerCase().includes('pm')) {
-        // 12-hour format
-        const [time, period] = timeSlot.split(/\s+/);
-        const [h, m] = time.split(':').map(Number);
-        hours = h;
-        minutes = m;
-        
-        if (period.toLowerCase() === 'pm' && hours !== 12) {
-            hours += 12;
-        } else if (period.toLowerCase() === 'am' && hours === 12) {
-            hours = 0;
-        }
-    } else {
-        // 24-hour format
-        const [h, m] = timeSlot.split(':').map(Number);
-        hours = h;
-        minutes = m;
+  private ensureFuture(startTime: string | Date) {
+    const parsed = this.parseStartTime(startTime);
+    if (parsed.getTime() < Date.now() - 5 * 60 * 1000) {
+      throw new ValidationError('Start time must be in the future (with five-minute grace).');
     }
+  }
 
-    return [hours, minutes];
+  private ensureCanManage(user: UserDTO, appointment: AppointmentDTO) {
+    const hasRole = user.roles?.some((role) => MANAGE_ROLES.includes(role));
+    if (!hasRole && appointment.createdBy !== user.id) {
+      throw new ForbiddenError('Insufficient permissions to modify this appointment');
+    }
+  }
+
+  public async getById(id: string, user: UserDTO): Promise<AppointmentDTO | null> {
+    const appointment = await this.appointmentRepository.findById(id);
+    if (!appointment) {
+      return null;
+    }
+    this.ensureCanManage(user, appointment);
+    return appointment;
   }
 
   public async createAppointment(
-    appointmentData: Omit<AppointmentDTO, 'id' | 'status' | 'createdAt' | 'updatedAt'>,
-    user: UserDTO
+    data: CreateAppointmentDTO,
+    user: UserDTO,
   ): Promise<AppointmentDTO> {
-    const validatedDateTime = this.validateAppointment(appointmentData.date, appointmentData.timeSlot);
+    if (!data.patientName?.trim()) {
+      throw new ValidationError('Patient name is required');
+    }
+    if (!data.provider?.trim()) {
+      throw new ValidationError('Provider is required');
+    }
+    if (!data.reason?.trim()) {
+      throw new ValidationError('Reason is required');
+    }
 
-    const appointment = await this.appointmentRepository.create({
-      ...appointmentData,
-      date: validatedDateTime,
-      userId: user.id,
-      status: 'SCHEDULED',
-      createdAt: new Date(),
-      updatedAt: new Date()
+    this.ensureFuture(data.startTime);
+
+    return this.appointmentRepository.create({
+      ...data,
+      durationMinutes: data.durationMinutes ?? 30,
+      createdBy: user.id,
     });
-
-    return appointment;
   }
 
-  public async getAppointmentById(id: string, user: UserDTO): Promise<AppointmentDTO | null> {
-    const appointment = await this.appointmentRepository.findById(id);
-    
-    if (!appointment) return null;
-    
-    if (appointment.userId !== user.id && !user.roles?.includes('ADMIN')) {
-      throw new ForbiddenError('You do not have permission to view this appointment');
-    }
-
-    return appointment;
-  }
-
-  public async getUserAppointments(userId: string, requestUser: UserDTO): Promise<AppointmentDTO[]> {
-    if (userId !== requestUser.id && !requestUser.roles?.includes('ADMIN')) {
-      throw new ForbiddenError('You do not have permission to view these appointments');
-    }
-
-    return this.appointmentRepository.findByUserId(userId);
+  public async getClinicAppointments(clinicId: string): Promise<AppointmentDTO[]> {
+    return this.appointmentRepository.findByClinicId(clinicId);
   }
 
   public async updateAppointment(
     id: string,
-    updateData: Partial<AppointmentDTO>,
-    user: UserDTO
+    updates: UpdateAppointmentDTO,
+    user: UserDTO,
   ): Promise<AppointmentDTO | null> {
     const appointment = await this.appointmentRepository.findById(id);
-    
-    if (!appointment) return null;
-    
-    if (appointment.userId !== user.id && !user.roles?.includes('ADMIN')) {
-      throw new ForbiddenError('You do not have permission to update this appointment');
+    if (!appointment) {
+      return null;
     }
 
-    if (updateData.date || updateData.timeSlot) {
-      this.validateAppointment(
-        updateData.date || appointment.date,
-        updateData.timeSlot || appointment.timeSlot
-      );
+    this.ensureCanManage(user, appointment);
+
+    if (updates.startTime) {
+      this.ensureFuture(updates.startTime);
     }
 
-    return this.appointmentRepository.update(id, updateData);
+    return this.appointmentRepository.update(id, updates);
   }
 
-  public async cancelAppointment(id: string, user: UserDTO): Promise<AppointmentDTO | null> {
+  public async updateStatus(
+    id: string,
+    status: AppointmentStatus,
+    user: UserDTO,
+  ): Promise<AppointmentDTO | null> {
     const appointment = await this.appointmentRepository.findById(id);
-    
-    if (!appointment) return null;
-    
-    if (appointment.userId !== user.id && !user.roles?.includes('ADMIN')) {
-      throw new ForbiddenError('You do not have permission to cancel this appointment');
-    }
-
-    return this.appointmentRepository.update(id, { status: 'CANCELLED' });
-  }
-
-  public async checkIn(appointmentId: string, userId: string): Promise<AppointmentDTO> {
-    const appointment = await this.appointmentRepository.findById(appointmentId);
-    
     if (!appointment) {
-      throw new Error('Appointment not found');
-    }
-    
-    if (appointment.userId !== userId) {
-      throw new ForbiddenError('Not authorized to check in for this appointment');
+      return null;
     }
 
-    const updatedAppointment = await this.appointmentRepository.update(appointmentId, {
-      checkInTime: new Date()
-    });
+    this.ensureCanManage(user, appointment);
 
-    if (!updatedAppointment) {
-      throw new Error('Failed to update appointment');
+    if (!['SCHEDULED','CHECKED_IN','IN_SESSION','COMPLETED','CANCELLED','NO_SHOW'].includes(status)) {
+      throw new ValidationError('Unsupported appointment status transition');
     }
 
-    return updatedAppointment;
-  }
+    const updates: UpdateAppointmentDTO = { status };
 
-  public async startService(appointmentId: string): Promise<AppointmentDTO> {
-    const appointment = await this.appointmentRepository.findById(appointmentId);
-    
-    if (!appointment) {
-      throw new Error('Appointment not found');
+    if (status === 'CHECKED_IN') {
+      updates.checkInTime = new Date();
+    }
+    if (status === 'IN_SESSION') {
+      const serviceStartTime = new Date();
+      const waitTime = appointment.checkInTime
+        ? Math.max(0, Math.round((serviceStartTime.getTime() - appointment.checkInTime.getTime()) / 60000))
+        : undefined;
+      updates.serviceStartTime = serviceStartTime;
+      if (waitTime !== undefined) {
+        updates.waitTime = waitTime;
+      }
+    }
+    if (status === 'COMPLETED') {
+      const completedAt = new Date();
+      const waitTime = appointment.checkInTime
+        ? Math.max(0, Math.round((completedAt.getTime() - appointment.checkInTime.getTime()) / 60000))
+        : appointment.waitTime;
+      updates.serviceStartTime = appointment.serviceStartTime ?? completedAt;
+      updates.waitTime = waitTime;
     }
 
-    const serviceStartTime = new Date();
-    const waitTime = appointment.checkInTime 
-      ? Math.floor((serviceStartTime.getTime() - appointment.checkInTime.getTime()) / (1000 * 60))
-      : 0;
-
-    const updatedAppointment = await this.appointmentRepository.update(appointmentId, {
-      serviceStartTime,
-      waitTime,
-      status: 'COMPLETED'
-    });
-
-    if (!updatedAppointment) {
-      throw new Error('Failed to update appointment');
-    }
-
-    return updatedAppointment;
+    return this.appointmentRepository.update(id, updates);
   }
 
   public async setWaitTime(
-    appointmentId: string, 
-    waitTime: number = 30, 
+    id: string,
+    waitTime: number,
     user: UserDTO,
-    force: boolean = false
-  ): Promise<AppointmentDTO> {
-    const appointment = await this.appointmentRepository.findById(appointmentId);
-    
+  ): Promise<AppointmentDTO | null> {
+    const appointment = await this.appointmentRepository.findById(id);
     if (!appointment) {
-      throw new Error('Appointment not found');
+      return null;
     }
 
-    if (!user.roles?.includes('ADMIN')) {
-      throw new ForbiddenError('Only administrators can set wait times');
-    }
+    this.ensureCanManage(user, appointment);
 
-    let checkInTime: Date;
-    if (!appointment.checkInTime || force) {
-      checkInTime = this.combineDateTime(appointment.date, appointment.timeSlot);
-    } else {
-      checkInTime = appointment.checkInTime;
-    }
-    
-    const serviceStartTime = new Date(checkInTime);
-    serviceStartTime.setMinutes(serviceStartTime.getMinutes() + waitTime);
-
-    const updatedAppointment = await this.appointmentRepository.update(appointmentId, {
-      checkInTime,
-      serviceStartTime,
-      waitTime,
-      status: 'COMPLETED'
-    });
-
-    if (!updatedAppointment) {
-      throw new Error('Failed to update appointment');
-    }
-
-    return updatedAppointment;
+    const normalized = Math.max(0, Math.round(waitTime));
+    return this.appointmentRepository.update(id, { waitTime: normalized });
   }
-
-  private combineDateTime(date: Date, timeSlot: string): Date {
-    const [hours, minutes] = this.parseTimeSlot(timeSlot);
-    const combinedDateTime = new Date(date);
-    combinedDateTime.setHours(hours, minutes, 0, 0);
-    return combinedDateTime;
-  }
-} 
+}

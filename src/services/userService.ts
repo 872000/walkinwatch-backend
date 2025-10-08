@@ -78,8 +78,8 @@ export class UserService {
       name: registrationDto.name,
       email: registrationDto.email,
       passwordHash,
-      roles: ['USER'],
-      lastLogin: new Date()
+      roles: ['STAFF'],
+      lastLogin: new Date(),
     };
 
     const savedUser = await this.userRepository.create(newUserData);
@@ -103,4 +103,8 @@ export class UserService {
 
     return loginResult;
   }
-} 
+
+  public async logoutUser(userId: string): Promise<void> {
+    await this.authService.logoutUser(userId);
+  }
+}

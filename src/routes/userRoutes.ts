@@ -234,6 +234,10 @@ export class UserRoutes {
 
     this.router.use(authMiddleware(this.authService));
 
+    this.router.post('/logout',
+      this.userController.logoutUser.bind(this.userController)
+    );
+
     this.router.get('/me',
       this.userController.getUserById.bind(this.userController)
     );

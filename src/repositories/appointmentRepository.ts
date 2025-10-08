@@ -6,74 +6,108 @@ import {
   WithId,
 } from 'mongodb';
 
-import { AppointmentDTO } from '@walkinwatch/common/types';
+import {
+  AppointmentDTO,
+  AppointmentStatus,
+  CreateAppointmentDTO,
+  UpdateAppointmentDTO,
+} from '@walkinwatch/common/types';
+
+const mapAppointment = (appointment: WithId<Document>): AppointmentDTO => {
+  const { _id, ...rest } = appointment as WithId<Document> & Omit<AppointmentDTO, 'id'>;
+  return {
+    id: _id.toString(),
+    ...rest,
+  };
+};
 
 export class AppointmentRepository {
   private collection: Collection;
 
   constructor(db: Db) {
     this.collection = db.collection('appointments');
-  }
-
-  private mapAppointment(appointment: WithId<Document>): AppointmentDTO {
-    const { _id, ...appointmentWithoutId } = appointment as WithId<Document> & Omit<AppointmentDTO, 'id'>;
-    return {
-      id: _id.toString(),
-      ...appointmentWithoutId
-    };
-  }
-
-  public async create(appointmentData: Omit<AppointmentDTO, 'id'>): Promise<AppointmentDTO> {
-    const result = await this.collection.insertOne({
-      ...appointmentData,
-      createdAt: new Date(),
-      updatedAt: new Date()
+    this.collection.createIndex({ clinicId: 1, startTime: 1 }).catch(() => {
+      // index creation failure should not crash app; logged elsewhere if needed
     });
-    return this.mapAppointment({ _id: result.insertedId, ...appointmentData });
+  }
+
+  public async create(
+    appointmentData: CreateAppointmentDTO & { createdBy: string },
+  ): Promise<AppointmentDTO> {
+    const document = {
+      ...appointmentData,
+      startTime: new Date(appointmentData.startTime),
+      durationMinutes: appointmentData.durationMinutes ?? 30,
+      status: 'SCHEDULED' as AppointmentStatus,
+      waitTime: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      checkInTime: undefined,
+      serviceStartTime: undefined,
+    } satisfies Omit<AppointmentDTO, 'id'>;
+
+    const result = await this.collection.insertOne(document);
+    return mapAppointment({ _id: result.insertedId, ...document });
   }
 
   public async findById(id: string): Promise<AppointmentDTO | null> {
     const appointment = await this.collection.findOne({ _id: new ObjectId(id) });
-    return appointment ? this.mapAppointment(appointment) : null;
+    return appointment ? mapAppointment(appointment) : null;
   }
 
-  public async findByUserId(userId: string): Promise<AppointmentDTO[]> {
-    const appointments = await this.collection.find({ userId }).toArray();
-    return appointments.map(this.mapAppointment);
+  public async findByClinicId(clinicId: string): Promise<AppointmentDTO[]> {
+    const appointments = await this.collection
+      .find({ clinicId })
+      .sort({ startTime: 1 })
+      .toArray();
+    return appointments.map(mapAppointment);
   }
 
-  public async update(id: string, updateData: Partial<AppointmentDTO>): Promise<AppointmentDTO | null> {
+  public async findByClinicIdAndDateRange(
+    clinicId: string,
+    start: Date,
+    end: Date,
+  ): Promise<AppointmentDTO[]> {
+    const appointments = await this.collection
+      .find({
+        clinicId,
+        startTime: {
+          $gte: start,
+          $lte: end,
+        },
+      })
+      .sort({ startTime: 1 })
+      .toArray();
+
+    return appointments.map(mapAppointment);
+  }
+
+  public async update(
+    id: string,
+    updateData: UpdateAppointmentDTO,
+  ): Promise<AppointmentDTO | null> {
+    const { startTime, ...rest } = updateData;
+    const updatePayload: Partial<Omit<AppointmentDTO, 'id'>> = {
+      ...rest,
+      updatedAt: new Date(),
+    };
+    if (startTime) {
+      updatePayload.startTime = new Date(startTime);
+    }
+
     const result = await this.collection.findOneAndUpdate(
       { _id: new ObjectId(id) },
-      { 
-        $set: { 
-          ...updateData,
-          updatedAt: new Date()
-        } 
+      {
+        $set: updatePayload,
       },
-      { returnDocument: 'after' }
+      { returnDocument: 'after' },
     );
-    return result ? this.mapAppointment(result) : null;
+
+    return result ? mapAppointment(result) : null;
   }
 
   public async delete(id: string): Promise<boolean> {
     const result = await this.collection.deleteOne({ _id: new ObjectId(id) });
     return result.deletedCount === 1;
   }
-
-  public async findByClinicIdAndDateRange(
-    clinicId: string,
-    startDate: Date,
-    endDate: Date
-  ): Promise<AppointmentDTO[]> {
-    const appointments = await this.collection.find({
-      clinicId,
-      date: {
-        $gte: startDate,
-        $lte: endDate
-      }
-    }).toArray();
-    
-    return appointments.map(this.mapAppointment);
-  }
-} 
+}
