@@ -3,20 +3,23 @@ import express from 'express';
 import { Db } from 'mongodb';
 import swaggerUi from 'swagger-ui-express';
 
+import { devtoolsConfig } from '@/config/env';
 import { swaggerSpec } from '@/config/swagger';
 import { errorHandler } from '@/middleware/errorHandler';
 import { router } from '@/routes';
 import { SERVICE_NAME } from '@walkinwatch/common/constants';
-import { EnvConfig } from '@walkinwatch/common/types';
 import { Logger } from '@walkinwatch/common/utils';
 
 import { AnalyticsController } from './controllers/analyticsController';
+import { DevtoolsController } from './controllers/devtoolsController';
 import { UserRepository } from './repositories';
 import { AppointmentRepository } from './repositories/appointmentRepository';
 import { WalkInRepository } from './repositories/walkInRepository';
 import { WaitTimeRepository } from './repositories/waitTimeRepository';
 import { AnalyticsRoutes } from './routes/analyticsRoutes';
 import { AppointmentRoutes } from './routes/appointmentRoutes';
+import { DevtoolsRoutes } from './routes/devtoolsRoutes';
+import { LlmRoutes } from './routes/llmRoutes';
 import { WalkInRoutes } from './routes/walkInRoutes';
 import { WaitTimeRoutes } from './routes/waitTimeRoutes';
 import { UserRoutes } from './routes/userRoutes';
@@ -24,8 +27,11 @@ import { AnalyticsService } from './services/analyticsService';
 import { AppointmentService } from './services/appointmentService';
 import { WalkInService } from './services/walkInService';
 import { WaitTimeService } from './services/waitTimeService';
+import { LLMService } from './services/llm/llmService';
 import AuthService from './services/authService';
 import WebSocketManager from './websockets/websocketManager';
+import { LlmLogRepository } from './repositories/llmLogRepository';
+import { EnvConfig } from '@walkinwatch/common/types';
 
 class App {
   private logger: Logger;
@@ -42,6 +48,8 @@ class App {
   private walkInService: WalkInService;
   private waitTimeService: WaitTimeService;
   private analyticsService: AnalyticsService;
+  private llmLogRepository: LlmLogRepository;
+  private llmService: LLMService;
 
   constructor(envConfig: EnvConfig, db: Db) {
     this.logger = new Logger('output/app.log', ['App'], process.env.NODE_ENV !== 'production' || false);
@@ -58,6 +66,8 @@ class App {
     this.walkInService = new WalkInService(this.walkInRepository);
     this.waitTimeService = new WaitTimeService(this.waitTimeRepository);
     this.analyticsService = new AnalyticsService(this.appointmentRepository);
+    this.llmLogRepository = new LlmLogRepository(this.db);
+    this.llmService = new LLMService();
 
     this.initializeRoutes();
   }
@@ -69,6 +79,9 @@ class App {
     const waitTimeRoutes = new WaitTimeRoutes(this.waitTimeService, this.authService);
     const analyticsController = new AnalyticsController(this.analyticsService);
     const analyticsRoutes = new AnalyticsRoutes(analyticsController, this.authService);
+    const llmRoutes = new LlmRoutes(this.llmService, this.llmLogRepository, this.authService);
+    const devtoolsController = new DevtoolsController(this.userRepository, this.authService);
+    const devtoolsRoutes = new DevtoolsRoutes(devtoolsController);
 
     this.expressApp.use(express.json());
     this.expressApp.use(express.urlencoded({ extended: true }));
@@ -100,6 +113,10 @@ class App {
     this.expressApp.use('/api/walk-ins', walkInRoutes.getRouter());
     this.expressApp.use('/api/wait-times', waitTimeRoutes.getRouter());
     this.expressApp.use('/api/analytics', analyticsRoutes.getRouter());
+    this.expressApp.use('/api/llm', llmRoutes.getRouter());
+    if (devtoolsConfig.enabled) {
+      this.expressApp.use('/api/devtools', devtoolsRoutes.getRouter());
+    }
     this.expressApp.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
     this.expressApp.use(errorHandler);
   }

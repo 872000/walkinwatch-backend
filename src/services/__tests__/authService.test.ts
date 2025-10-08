@@ -18,6 +18,7 @@ describe('AuthService', () => {
   beforeEach(() => {
     mockUserRepository = new UserRepository({} as any) as jest.Mocked<UserRepository>;
     authService = new AuthService(mockUserRepository, jwtSecret, jwtExpiresIn);
+    mockUserRepository.update.mockResolvedValue({} as any);
     jest.clearAllMocks();
   });
 
@@ -58,6 +59,7 @@ describe('AuthService', () => {
       const token = 'generated-token';
 
       mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+      mockUserRepository.update.mockResolvedValue({ ...mockUser, token } as any);
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
       (jwt.sign as jest.Mock).mockReturnValue(token);
 

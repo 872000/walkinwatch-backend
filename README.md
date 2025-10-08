@@ -16,6 +16,40 @@ Minimal service powering Walk-In Watch APIs.
 - `pnpm dev` starts the TypeScript server with hot reload on http://localhost:3000.
 - `pnpm build && pnpm start` compiles to `dist/` and runs the production server.
 
+## LLM Configuration
+The LLM gateway supports Gemini, OpenAI, and local Ollama providers. Add the following variables to `.env` (values shown are safe defaults for development):
+
+```
+LLM_PROVIDER=local             # gemini | openai | local
+LLM_ALLOW_FALLBACK=true        # allow automatic provider fallback
+LLM_DEFAULT_PROFILE=default
+
+GEMINI_API_KEY=                # required when using Gemini
+LLM_GEMINI_MODEL=gemini-2.5-flash-lite
+
+OPENAI_API_KEY=                # required when using OpenAI
+OPENAI_BASE_URL=https://api.openai.com/v1
+LLM_OPENAI_MODEL=gpt-5-nano
+
+LLM_LOCAL_BASE_URL=http://127.0.0.1:11434
+LLM_LOCAL_MODEL=llama3.1:8b
+```
+
+Run `ollama serve` locally to use the `local` provider. The `GET /api/llm/health` endpoint explains remediation steps if the local model is unavailable.
+
+## Local Ollama Setup (macOS)
+1. Install the runtime: `brew install ollama`.
+2. Start the background service: `brew services start ollama`.
+3. Download the default model: `ollama pull llama3.1:8b`.
+4. Confirm the daemon is reachable (times out automatically if it hangs): `timeout 10 curl http://127.0.0.1:11434/api/tags`.
+5. Configure `.env` with `LLM_PROVIDER=local`, ensure `LLM_LOCAL_BASE_URL=http://127.0.0.1:11434`, and set `LLM_LOCAL_MODEL=llama3.1:8b`.
+6. Restart the backend with `pnpm dev`, then smoke-test the integration: `timeout 10 curl http://localhost:3000/api/llm/health`.
+
+## Swagger + Devtools Session
+- Open `http://localhost:3000/swagger` once the server is running.
+- Run `POST /api/devtools/session` (no body needed) to mint a local session; Swagger stores the issued cookie and bearer token.
+- Subsequent protected calls (e.g. `GET /api/llm/models`, `POST /api/llm/chat`) reuse that session automatically. Repeat the devtools call if you clear cookies or restart your browser.
+
 ## Test & Seed
 - `pnpm test` executes the Jest suite.
 - `pnpm seed` populates MongoDB with sample data; add `--clear` to wipe and reseed.

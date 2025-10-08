@@ -1,5 +1,5 @@
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import slowDown from 'express-slow-down';
 import mongoSanitize from 'express-mongo-sanitize';
 import compression from 'compression';
@@ -91,7 +91,8 @@ export const generalRateLimiter = rateLimit({
   keyGenerator: (req) => {
     // Use IP + User ID (if authenticated) as key
     const userId = (req as any).user?.id || 'anonymous';
-    return `${req.ip}-${userId}`;
+    const normalizedIp = req.ip ? ipKeyGenerator(req.ip) : 'unknown';
+    return `${normalizedIp}-${userId}`;
   },
 });
 
@@ -128,7 +129,10 @@ export const apiRateLimiter = rateLimit({
   keyGenerator: (req) => {
     // Use API key if present, otherwise IP
     const apiKey = req.headers['x-api-key'] as string;
-    return apiKey || req.ip || 'unknown';
+    if (apiKey) {
+      return apiKey;
+    }
+    return req.ip ? ipKeyGenerator(req.ip) : 'unknown';
   },
 });
 

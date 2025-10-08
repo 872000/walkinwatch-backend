@@ -146,6 +146,25 @@ class AuthService {
       expiresAt: new Date(),
     });
   }
+
+  public async createSessionForUser(user: UserDTO): Promise<{ token: string; user: UserDTO }> {
+    if (!user.email || !user.name) {
+      throw new Error('User must have email and name to create a session');
+    }
+
+    const token = this.generateToken({
+      email: user.email,
+      name: user.name,
+    });
+
+    let updatedUser = await this.updateUserToken(user.id, token);
+    updatedUser = await this.updateUserSession(updatedUser.id, updatedUser);
+
+    return {
+      token,
+      user: updatedUser,
+    };
+  }
 }
 
 export default AuthService;
