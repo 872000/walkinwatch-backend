@@ -6,7 +6,7 @@
 import { resolve } from 'path';
 
 import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
-import type { ClinicDTO } from '@walkinwatch/common/types';
+import type { ClinicAvailabilitySlot, ClinicDTO } from '@walkinwatch/common/types';
 import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
 import { MongoClient, ObjectId } from 'mongodb';
@@ -48,6 +48,56 @@ interface SeedAppointment {
 interface SeedClinic extends Omit<ClinicDTO, 'id'> {
   _id: string;
 }
+
+type SlotDefinition = {
+  hour: number;
+  minute: number;
+  label: string;
+};
+
+const SLOT_TEMPLATES: SlotDefinition[] = [
+  { hour: 8, minute: 0, label: '8:00 AM' },
+  { hour: 8, minute: 30, label: '8:30 AM' },
+  { hour: 9, minute: 0, label: '9:00 AM' },
+  { hour: 9, minute: 30, label: '9:30 AM' },
+  { hour: 10, minute: 0, label: '10:00 AM' },
+  { hour: 10, minute: 30, label: '10:30 AM' },
+  { hour: 11, minute: 0, label: '11:00 AM' },
+  { hour: 11, minute: 30, label: '11:30 AM' },
+  { hour: 13, minute: 0, label: '1:00 PM' },
+  { hour: 13, minute: 30, label: '1:30 PM' },
+  { hour: 14, minute: 0, label: '2:00 PM' },
+  { hour: 14, minute: 30, label: '2:30 PM' },
+  { hour: 15, minute: 0, label: '3:00 PM' },
+  { hour: 15, minute: 30, label: '3:30 PM' },
+  { hour: 16, minute: 0, label: '4:00 PM' },
+  { hour: 16, minute: 30, label: '4:30 PM' },
+];
+
+const generateClinicTimeSlots = (seedOffset: number): ClinicAvailabilitySlot[] => {
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+
+  const slots: ClinicAvailabilitySlot[] = [];
+
+  for (let day = 0; day < 7; day += 1) {
+    SLOT_TEMPLATES.forEach((template, index) => {
+      const slotDate = new Date(start);
+      slotDate.setUTCDate(start.getUTCDate() + day);
+      slotDate.setUTCHours(template.hour, template.minute, 0, 0);
+
+      const isAvailable = ((day + index + seedOffset) % 4) !== 0;
+
+      slots.push({
+        date: slotDate.toISOString(),
+        time: template.label,
+        isAvailable,
+      });
+    });
+  }
+
+  return slots;
+};
 
 class DatabaseSeeder {
   private db: Db | null = null;
@@ -184,6 +234,19 @@ class DatabaseSeeder {
         isActive: true,
         createdAt: now,
         updatedAt: now,
+        metadata: {
+          location: {
+            latitude: 43.4690,
+            longitude: -79.7000,
+          },
+          waitTimeMinutes: 20,
+          rating: 4.5,
+          numberOfRatings: 128,
+          imageUrl: 'https://lh3.googleusercontent.com/p/AF1QipPv3IZfZYJYWw7fZvXl5IkkBs1kP_DV7v6_wj7h=s680-w680-h510',
+          services: ['Walk-in Clinic', 'Pharmacy', 'Lab Services', 'Vaccinations'],
+          isOpen: true,
+          availableTimeSlots: generateClinicTimeSlots(1),
+        },
       },
       {
         _id: 'lakeview-clinic',
@@ -199,6 +262,19 @@ class DatabaseSeeder {
         isActive: true,
         createdAt: now,
         updatedAt: now,
+        metadata: {
+          location: {
+            latitude: 43.4670,
+            longitude: -79.6900,
+          },
+          waitTimeMinutes: 45,
+          rating: 4.2,
+          numberOfRatings: 356,
+          imageUrl: 'https://images.unsplash.com/photo-1587351021759-3e566b6af7cc?w=800',
+          services: ['Emergency', 'Urgent Care', 'Diagnostics', 'Surgery'],
+          isOpen: true,
+          availableTimeSlots: generateClinicTimeSlots(2),
+        },
       },
       {
         _id: 'uptown-after-hours',
@@ -214,6 +290,19 @@ class DatabaseSeeder {
         isActive: true,
         createdAt: now,
         updatedAt: now,
+        metadata: {
+          location: {
+            latitude: 43.4700,
+            longitude: -79.6800,
+          },
+          waitTimeMinutes: 75,
+          rating: 4.0,
+          numberOfRatings: 89,
+          imageUrl: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=800',
+          services: ['Family Practice', 'Walk-in Clinic', 'Pediatrics'],
+          isOpen: true,
+          availableTimeSlots: generateClinicTimeSlots(3),
+        },
       },
     ];
 

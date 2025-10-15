@@ -33,6 +33,7 @@ const ACTIVE_STATUSES: AppointmentStatus[] = ['SCHEDULED', 'CHECKED_IN', 'IN_SES
 
 const mapAppointment = (appointment: WithId<Document>): AppointmentDTO => {
   const { _id, bookingOwnerId: _bookingOwnerId, ...rest } = appointment as WithId<AppointmentDocument> & Omit<AppointmentDTO, 'id'> & { bookingOwnerId?: string };
+  void _bookingOwnerId;
   return {
     id: _id.toString(),
     ...rest,

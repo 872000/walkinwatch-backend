@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 
-import { DuplicateEmailError } from '../errors/duplicateEmailError';
 import { ConflictError } from '../errors/conflictError';
+import { DuplicateEmailError } from '../errors/duplicateEmailError';
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
 

@@ -66,7 +66,6 @@ class App {
     this.userRepository = new UserRepository(this.db);
     this.authService = new AuthService(this.userRepository, envConfig.jwt.secret, envConfig.jwt.expiresIn);
     this.expressApp = express();
-    this.websocketManager = new WebSocketManager(this.authService, envConfig);
     this.appointmentRepository = new AppointmentRepository(this.db);
     this.clinicRepository = new ClinicRepository(this.db);
     this.walkInRepository = new WalkInRepository(this.db);
@@ -78,6 +77,7 @@ class App {
     this.analyticsService = new AnalyticsService(this.appointmentRepository);
     this.llmLogRepository = new LlmLogRepository(this.db);
     this.llmService = new LLMService();
+    this.websocketManager = new WebSocketManager(this.authService, this.clinicService, envConfig);
 
     this.initializeRoutes();
   }

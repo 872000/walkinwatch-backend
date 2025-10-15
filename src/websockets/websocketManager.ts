@@ -10,6 +10,7 @@ import { WebSocket } from 'ws';
 import SocketServer from './socketServer';
 
 import type AuthService from '@/services/authService';
+import type { ClinicService } from '@/services/clinicService';
 
 class WebSocketManager {
   private logger: Logger;
@@ -18,21 +19,22 @@ class WebSocketManager {
   // Manage connections one a parent level respective to services
   private readonly connectionMap: Map<WebSocket, string | null> = new Map();
 
-  public constructor(authService: AuthService, envConfig: EnvConfig) {
+  public constructor(authService: AuthService, clinicService: ClinicService, envConfig: EnvConfig) {
     this.logger = new Logger(
       'output/webSocketManager.log',
       ['WebSocketManager'],
       process.env.NODE_ENV !== 'production' || false,
     );
 
-    this.serviceSocketServer = new SocketServer(
+    this.serviceSocketServer = new SocketServer({
       authService,
-      envConfig.port[SERVICE_NAME.GATEWAY_WS],
-      envConfig.path[SERVICE_NAME.GATEWAY_WS],
-      this.addSession.bind(this),
-      this.removeSession.bind(this),
-      this.handleNewConnection.bind(this),
-    );
+      clinicService,
+      port: envConfig.port[SERVICE_NAME.GATEWAY_WS],
+      path: envConfig.path[SERVICE_NAME.GATEWAY_WS],
+      addSessionCallback: this.addSession.bind(this),
+      removeSessionCallback: this.removeSession.bind(this),
+      newConnectionCallback: this.handleNewConnection.bind(this),
+    });
   }
 
   private handleNewConnection(ws: WebSocket): void {

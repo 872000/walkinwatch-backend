@@ -10,7 +10,7 @@ import type { ClinicService } from '../clinicService';
 const futureISO = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
 describe('AppointmentService', () => {
-  let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser'>>;
+  let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findActiveByClinicAndStartTimeForOwners'>>;
   let clinicService: jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;
   let service: AppointmentService;
 
@@ -19,7 +19,8 @@ describe('AppointmentService', () => {
       create: jest.fn(),
       findByClinicId: jest.fn(),
       findByClinicIdForUser: jest.fn(),
-    } as unknown as jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser'>>;
+      findActiveByClinicAndStartTimeForOwners: jest.fn().mockResolvedValue(null),
+    } as unknown as jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findActiveByClinicAndStartTimeForOwners'>>;
     clinicService = {
       ensureClinicExists: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;

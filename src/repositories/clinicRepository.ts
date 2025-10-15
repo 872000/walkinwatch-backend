@@ -152,6 +152,7 @@ export class ClinicRepository {
       isActive: clinicData.isActive ?? true,
       createdAt: now,
       updatedAt: now,
+      metadata: clinicData.metadata ?? null,
     };
 
     await this.collection.insertOne(document);
@@ -197,6 +198,9 @@ export class ClinicRepository {
     }
     if (updates.timezone !== undefined) {
       normalizedUpdates.timezone = this.normalizeRequired(updates.timezone, 'Clinic timezone');
+    }
+    if (normalizedUpdates.metadata === undefined) {
+      delete (normalizedUpdates as Partial<Record<string, unknown>>).metadata;
     }
 
     const { value } = await this.collection.findOneAndUpdate(

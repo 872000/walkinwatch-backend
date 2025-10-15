@@ -1,10 +1,10 @@
 import type { AppointmentDTO, AppointmentStatus, CreateAppointmentDTO, UpdateAppointmentDTO, UserDTO } from '@walkinwatch/common/types';
+import { MongoServerError } from 'mongodb';
 
 import { ConflictError } from '../errors/conflictError';
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
 import type { AppointmentRepository } from '../repositories/appointmentRepository';
-import { MongoServerError } from 'mongodb';
 
 import type { ClinicService } from './clinicService';
 
@@ -191,7 +191,7 @@ export class AppointmentService {
     );
 
     if (shouldCheckConflict) {
-    const ownerIdentifiers = this.buildOwnerIdentifiers(effectivePatientId, appointment.createdBy);
+      const ownerIdentifiers = this.buildOwnerIdentifiers(effectivePatientId, appointment.createdBy);
       const conflictingAppointment = await this.appointmentRepository.findActiveByClinicAndStartTimeForOwners(
         effectiveClinicId,
         effectiveStartTime,
