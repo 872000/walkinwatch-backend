@@ -1,5 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import Joi from 'joi';
+
 import { ValidationError } from '../errors/domainErrors';
 import { validatePassword, DEFAULT_REQUIREMENTS } from '../utils/passwordValidator';
 
@@ -28,7 +29,7 @@ export function validate(schema: ValidationSchema) {
         if (error) {
           throw new ValidationError(
             'Request body validation failed',
-            formatJoiErrors(error)
+            formatJoiErrors(error),
           );
         }
 
@@ -45,7 +46,7 @@ export function validate(schema: ValidationSchema) {
         if (error) {
           throw new ValidationError(
             'Query parameters validation failed',
-            formatJoiErrors(error)
+            formatJoiErrors(error),
           );
         }
 
@@ -61,7 +62,7 @@ export function validate(schema: ValidationSchema) {
         if (error) {
           throw new ValidationError(
             'Route parameters validation failed',
-            formatJoiErrors(error)
+            formatJoiErrors(error),
           );
         }
 
@@ -77,7 +78,7 @@ export function validate(schema: ValidationSchema) {
         if (error) {
           throw new ValidationError(
             'Request headers validation failed',
-            formatJoiErrors(error)
+            formatJoiErrors(error),
           );
         }
 
@@ -130,7 +131,7 @@ export const commonSchemas = {
       const result = validatePassword(value, DEFAULT_REQUIREMENTS);
       if (!result.isValid) {
         return helpers.error('any.invalid', {
-          errors: result.errors.join('. ')
+          errors: result.errors.join('. '),
         });
       }
       return value;
@@ -144,6 +145,11 @@ export const commonSchemas = {
 
   // Date validation
   date: Joi.date().iso(),
+
+  clinicId: Joi.string()
+    .trim()
+    .pattern(/^(?!\d+$)[a-z0-9-]+$/i)
+    .message('Invalid clinic identifier'),
 
   // Pagination
   pagination: {
@@ -161,17 +167,14 @@ export const commonSchemas = {
 export const appointmentSchemas = {
   create: {
     body: Joi.object({
-      patientName: Joi.string().required().min(1).max(100),
-      patientEmail: commonSchemas.email.required(),
-      patientPhone: commonSchemas.phone.required(),
-      appointmentDate: commonSchemas.date.required(),
-      duration: Joi.number().integer().min(15).max(240).default(30),
-      reason: Joi.string().required().min(1).max(500),
-      notes: Joi.string().max(1000),
-      provider: Joi.string().required(),
-      status: Joi.string()
-        .valid('SCHEDULED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')
-        .default('SCHEDULED'),
+      clinicId: commonSchemas.clinicId.required(),
+      startTime: commonSchemas.date.required(),
+      durationMinutes: Joi.number().integer().min(5).max(240).default(30),
+      patientId: Joi.string().trim(),
+      providerId: Joi.string().trim().allow(null, ''),
+      reasonCode: Joi.string().trim().max(100).allow(null, ''),
+      notes: Joi.string().max(1000).allow(null, ''),
+      contactInfo: Joi.string().max(200).allow(null, ''),
     }),
   },
 
@@ -180,14 +183,17 @@ export const appointmentSchemas = {
       id: commonSchemas.objectId.required(),
     }),
     body: Joi.object({
-      patientName: Joi.string().min(1).max(100),
-      appointmentDate: commonSchemas.date,
-      duration: Joi.number().integer().min(15).max(240),
-      reason: Joi.string().min(1).max(500),
-      notes: Joi.string().max(1000),
-      provider: Joi.string(),
+      clinicId: commonSchemas.clinicId,
+      startTime: commonSchemas.date,
+      durationMinutes: Joi.number().integer().min(5).max(240),
+      notes: Joi.string().max(1000).allow(null, ''),
+      contactInfo: Joi.string().max(200).allow(null, ''),
+      providerId: Joi.string().trim().allow(null, ''),
+      providerName: Joi.string().trim().max(100).allow(null, ''),
+      patientName: Joi.string().trim().max(100).allow(null, ''),
+      reasonCode: Joi.string().trim().max(100).allow(null, ''),
       status: Joi.string()
-        .valid('SCHEDULED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW'),
+        .valid('SCHEDULED', 'CHECKED_IN', 'IN_SESSION', 'COMPLETED', 'CANCELLED', 'NO_SHOW'),
     }).min(1), // At least one field required for update
   },
 
@@ -200,13 +206,14 @@ export const appointmentSchemas = {
         'IN_PROGRESS',
         'COMPLETED',
         'CANCELLED',
-        'NO_SHOW'
+        'NO_SHOW',
       ),
       provider: Joi.string(),
       date: commonSchemas.date,
       dateFrom: commonSchemas.date,
       dateTo: commonSchemas.date,
       search: commonSchemas.search,
+      clinicId: commonSchemas.clinicId,
     }),
   },
 
@@ -219,6 +226,26 @@ export const appointmentSchemas = {
   delete: {
     params: Joi.object({
       id: commonSchemas.objectId.required(),
+    }),
+  },
+
+  statusUpdate: {
+    params: Joi.object({
+      id: commonSchemas.objectId.required(),
+    }),
+    body: Joi.object({
+      status: Joi.string()
+        .valid('SCHEDULED', 'CHECKED_IN', 'IN_SESSION', 'COMPLETED', 'CANCELLED', 'NO_SHOW')
+        .required(),
+    }),
+  },
+
+  setWaitTime: {
+    params: Joi.object({
+      id: commonSchemas.objectId.required(),
+    }),
+    body: Joi.object({
+      waitTime: Joi.number().integer().min(0).required(),
     }),
   },
 };
@@ -293,7 +320,7 @@ export const walkInSchemas = {
         'CALLED',
         'IN_PROGRESS',
         'COMPLETED',
-        'NO_SHOW'
+        'NO_SHOW',
       ),
       priority: Joi.string().valid('STANDARD', 'URGENT'),
       date: commonSchemas.date,

@@ -1,37 +1,43 @@
+import { SERVICE_NAME } from '@walkinwatch/common/constants';
+import type { EnvConfig } from '@walkinwatch/common/types';
+import { Logger } from '@walkinwatch/common/utils';
 import cors from 'cors';
 import express from 'express';
-import { Db } from 'mongodb';
+import type { Db } from 'mongodb';
 import swaggerUi from 'swagger-ui-express';
+
+
+import { AnalyticsController } from './controllers/analyticsController';
+import { ClinicController } from './controllers/clinicController';
+import { DevtoolsController } from './controllers/devtoolsController';
+import { UserRepository } from './repositories';
+import { AppointmentRepository } from './repositories/appointmentRepository';
+import { ClinicRepository } from './repositories/clinicRepository';
+import { LlmLogRepository } from './repositories/llmLogRepository';
+import { WaitTimeRepository } from './repositories/waitTimeRepository';
+import { WalkInRepository } from './repositories/walkInRepository';
+import { AnalyticsRoutes } from './routes/analyticsRoutes';
+import { AppointmentRoutes } from './routes/appointmentRoutes';
+import { ClinicRoutes } from './routes/clinicRoutes';
+import { DevtoolsRoutes } from './routes/devtoolsRoutes';
+import { LlmRoutes } from './routes/llmRoutes';
+import { UserRoutes } from './routes/userRoutes';
+import { WaitTimeRoutes } from './routes/waitTimeRoutes';
+import { WalkInRoutes } from './routes/walkInRoutes';
+import { AnalyticsService } from './services/analyticsService';
+import { AppointmentService } from './services/appointmentService';
+import AuthService from './services/authService';
+import { ClinicService } from './services/clinicService';
+import { LLMService } from './services/llm/llmService';
+import { WaitTimeService } from './services/waitTimeService';
+import { WalkInService } from './services/walkInService';
+import WebSocketManager from './websockets/websocketManager';
 
 import { devtoolsConfig } from '@/config/env';
 import { swaggerSpec } from '@/config/swagger';
 import { errorHandler } from '@/middleware/errorHandler';
 import { router } from '@/routes';
-import { SERVICE_NAME } from '@walkinwatch/common/constants';
-import { Logger } from '@walkinwatch/common/utils';
 
-import { AnalyticsController } from './controllers/analyticsController';
-import { DevtoolsController } from './controllers/devtoolsController';
-import { UserRepository } from './repositories';
-import { AppointmentRepository } from './repositories/appointmentRepository';
-import { WalkInRepository } from './repositories/walkInRepository';
-import { WaitTimeRepository } from './repositories/waitTimeRepository';
-import { AnalyticsRoutes } from './routes/analyticsRoutes';
-import { AppointmentRoutes } from './routes/appointmentRoutes';
-import { DevtoolsRoutes } from './routes/devtoolsRoutes';
-import { LlmRoutes } from './routes/llmRoutes';
-import { WalkInRoutes } from './routes/walkInRoutes';
-import { WaitTimeRoutes } from './routes/waitTimeRoutes';
-import { UserRoutes } from './routes/userRoutes';
-import { AnalyticsService } from './services/analyticsService';
-import { AppointmentService } from './services/appointmentService';
-import { WalkInService } from './services/walkInService';
-import { WaitTimeService } from './services/waitTimeService';
-import { LLMService } from './services/llm/llmService';
-import AuthService from './services/authService';
-import WebSocketManager from './websockets/websocketManager';
-import { LlmLogRepository } from './repositories/llmLogRepository';
-import { EnvConfig } from '@walkinwatch/common/types';
 
 class App {
   private logger: Logger;
@@ -42,9 +48,11 @@ class App {
   private userRepository: UserRepository;
   private authService: AuthService;
   private appointmentRepository: AppointmentRepository;
+  private clinicRepository: ClinicRepository;
   private walkInRepository: WalkInRepository;
   private waitTimeRepository: WaitTimeRepository;
   private appointmentService: AppointmentService;
+  private clinicService: ClinicService;
   private walkInService: WalkInService;
   private waitTimeService: WaitTimeService;
   private analyticsService: AnalyticsService;
@@ -60,9 +68,11 @@ class App {
     this.expressApp = express();
     this.websocketManager = new WebSocketManager(this.authService, envConfig);
     this.appointmentRepository = new AppointmentRepository(this.db);
+    this.clinicRepository = new ClinicRepository(this.db);
     this.walkInRepository = new WalkInRepository(this.db);
     this.waitTimeRepository = new WaitTimeRepository(this.db);
-    this.appointmentService = new AppointmentService(this.appointmentRepository);
+    this.clinicService = new ClinicService(this.clinicRepository);
+    this.appointmentService = new AppointmentService(this.appointmentRepository, this.clinicService);
     this.walkInService = new WalkInService(this.walkInRepository);
     this.waitTimeService = new WaitTimeService(this.waitTimeRepository);
     this.analyticsService = new AnalyticsService(this.appointmentRepository);
@@ -77,6 +87,8 @@ class App {
     const appointmentRoutes = new AppointmentRoutes(this.appointmentService, this.authService);
     const walkInRoutes = new WalkInRoutes(this.walkInService, this.authService);
     const waitTimeRoutes = new WaitTimeRoutes(this.waitTimeService, this.authService);
+    const clinicController = new ClinicController(this.clinicService);
+    const clinicRoutes = new ClinicRoutes(clinicController, this.authService);
     const analyticsController = new AnalyticsController(this.analyticsService);
     const analyticsRoutes = new AnalyticsRoutes(analyticsController, this.authService);
     const llmRoutes = new LlmRoutes(this.llmService, this.llmLogRepository, this.authService);
@@ -110,6 +122,7 @@ class App {
     this.expressApp.use('/api', router);
     this.expressApp.use('/api/users', userRoutes.getRouter());
     this.expressApp.use('/api/appointments', appointmentRoutes.getRouter());
+    this.expressApp.use('/api/clinics', clinicRoutes.getRouter());
     this.expressApp.use('/api/walk-ins', walkInRoutes.getRouter());
     this.expressApp.use('/api/wait-times', waitTimeRoutes.getRouter());
     this.expressApp.use('/api/analytics', analyticsRoutes.getRouter());
@@ -123,7 +136,11 @@ class App {
 
   public start(): void {
     this.expressApp.listen(this.envConfig.port[SERVICE_NAME.GATEWAY_REST], () => {
-      this.logger.system(`REST server is running on port ${this.envConfig.port[SERVICE_NAME.GATEWAY_REST]}`, [], process.env.NODE_ENV !== 'production' || false);
+      void this.logger.system(
+        `REST server is running on port ${this.envConfig.port[SERVICE_NAME.GATEWAY_REST]}`,
+        [],
+        process.env.NODE_ENV !== 'production' || false,
+      );
     });
   }
 }

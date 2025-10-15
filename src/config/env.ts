@@ -1,9 +1,9 @@
-import { config as dotenvConfig } from 'dotenv';
-import Joi from 'joi';
 import path from 'path';
 
 import { SERVICE_NAME } from '@walkinwatch/common/constants';
-import { EnvConfig } from '@walkinwatch/common/types';
+import type { EnvConfig } from '@walkinwatch/common/types';
+import { config as dotenvConfig } from 'dotenv';
+import Joi from 'joi';
 
 dotenvConfig({ path: path.resolve(__dirname, '../../.env') });
 
@@ -33,7 +33,7 @@ const envSchema = Joi.object({
   // JWT_SECRET: Required in production, optional with default in development
   JWT_SECRET: isProduction
     ? Joi.string().required()
-    : Joi.string().default('dev-secret-CHANGE-IN-PRODUCTION-' + Math.random().toString(36).substring(7)),
+    : Joi.string().default(`dev-secret-CHANGE-IN-PRODUCTION-${  Math.random().toString(36).substring(7)}`),
   JWT_EXPIRES_IN: Joi.string().default('7d'),
   LLM_PROVIDER: Joi.string().valid('gemini', 'openai', 'local').default('gemini'),
   LLM_ALLOW_FALLBACK: Joi.boolean().truthy('true').truthy('1').falsy('false').falsy('0').default(true),
@@ -55,11 +55,48 @@ const envSchema = Joi.object({
   .unknown()
   .required();
 
-const { error, value: envVars } = envSchema.validate(process.env);
+type EnvVars = {
+  NODE_ENV: 'development' | 'production' | 'test';
+  GATEWAY_REST_HOST: string;
+  GATEWAY_REST_PORT: number;
+  GATEWAY_REST_PATH: string;
+  GATEWAY_WS_HOST: string;
+  GATEWAY_WS_PORT: number;
+  GATEWAY_WS_PATH: string;
+  MONGO_HOST: string;
+  MONGO_PORT: number;
+  MONGO_DATABASE: string;
+  ALLOWED_ORIGINS: string;
+  JWT_SECRET: string;
+  JWT_EXPIRES_IN: string;
+  LLM_PROVIDER: EnvConfig['llm']['provider'];
+  LLM_ALLOW_FALLBACK: boolean;
+  GEMINI_API_KEY: string;
+  LLM_GEMINI_MODEL: string;
+  OPENAI_API_KEY: string;
+  OPENAI_BASE_URL: string;
+  LLM_OPENAI_MODEL: string;
+  LLM_LOCAL_BASE_URL: string;
+  LLM_LOCAL_MODEL: string;
+  LLM_DEFAULT_PROFILE: string;
+  DEVTOOLS_ENABLED: boolean;
+  DEVTOOLS_DEFAULT_USER_EMAIL: string;
+  DEVTOOLS_DEFAULT_USER_NAME: string;
+  DEVTOOLS_DEFAULT_USER_ROLES: string;
+  DEVTOOLS_DEFAULT_USER_PASSWORD: string;
+  DEVTOOLS_DEFAULT_USER_IS_ADMIN: boolean;
+};
 
-if (error) {
-  throw new Error(`Config validation error: ${error.message}`);
+const validationResult = envSchema.validate(process.env, {
+  abortEarly: false,
+  allowUnknown: true,
+});
+
+if (validationResult.error) {
+  throw new Error(`Config validation error: ${validationResult.error.message}`);
 }
+
+const envVars = validationResult.value as EnvVars;
 
 // Security warnings for development defaults
 if (isDevelopment && !process.env.JWT_SECRET) {
@@ -72,59 +109,59 @@ if (isProduction && process.env.JWT_SECRET?.includes('dev-secret')) {
 }
 
 export const envConfig: EnvConfig = {
-  env: envVars.NODE_ENV as 'development' | 'production' | 'test',
-  allowedOrigins: envVars.ALLOWED_ORIGINS as string,
+  env: envVars.NODE_ENV,
+  allowedOrigins: envVars.ALLOWED_ORIGINS,
   jwt: {
-    secret: envVars.JWT_SECRET as string,
-    expiresIn: envVars.JWT_EXPIRES_IN as string,
+    secret: envVars.JWT_SECRET,
+    expiresIn: envVars.JWT_EXPIRES_IN,
   },
   mongo: {
-    host: envVars.MONGO_HOST as string,
-    port: envVars.MONGO_PORT as number,
-    database: envVars.MONGO_DATABASE as string,
+    host: envVars.MONGO_HOST,
+    port: envVars.MONGO_PORT,
+    database: envVars.MONGO_DATABASE,
   },
   host: {
-    [SERVICE_NAME.GATEWAY_REST]: envVars.GATEWAY_REST_HOST as string,
-    [SERVICE_NAME.GATEWAY_WS]: envVars.GATEWAY_WS_HOST as string,
+    [SERVICE_NAME.GATEWAY_REST]: envVars.GATEWAY_REST_HOST,
+    [SERVICE_NAME.GATEWAY_WS]: envVars.GATEWAY_WS_HOST,
   },
   port: {
-    [SERVICE_NAME.GATEWAY_REST]: envVars.GATEWAY_REST_PORT as number,
-    [SERVICE_NAME.GATEWAY_WS]: envVars.GATEWAY_WS_PORT as number,
+    [SERVICE_NAME.GATEWAY_REST]: envVars.GATEWAY_REST_PORT,
+    [SERVICE_NAME.GATEWAY_WS]: envVars.GATEWAY_WS_PORT,
   },
   path: {
-    [SERVICE_NAME.GATEWAY_REST]: envVars.GATEWAY_REST_PATH as string,
-    [SERVICE_NAME.GATEWAY_WS]: envVars.GATEWAY_WS_PATH as string,
+    [SERVICE_NAME.GATEWAY_REST]: envVars.GATEWAY_REST_PATH,
+    [SERVICE_NAME.GATEWAY_WS]: envVars.GATEWAY_WS_PATH,
   },
   llm: {
-    provider: envVars.LLM_PROVIDER as EnvConfig['llm']['provider'],
-    allowFallback: envVars.LLM_ALLOW_FALLBACK as boolean,
-    defaultProfile: envVars.LLM_DEFAULT_PROFILE as string,
+    provider: envVars.LLM_PROVIDER,
+    allowFallback: envVars.LLM_ALLOW_FALLBACK,
+    defaultProfile: envVars.LLM_DEFAULT_PROFILE,
     gemini: {
-      apiKey: envVars.GEMINI_API_KEY as string,
-      model: envVars.LLM_GEMINI_MODEL as string,
+      apiKey: envVars.GEMINI_API_KEY,
+      model: envVars.LLM_GEMINI_MODEL,
     },
     openai: {
-      apiKey: envVars.OPENAI_API_KEY as string,
-      baseUrl: envVars.OPENAI_BASE_URL as string,
-      model: envVars.LLM_OPENAI_MODEL as string,
+      apiKey: envVars.OPENAI_API_KEY,
+      baseUrl: envVars.OPENAI_BASE_URL,
+      model: envVars.LLM_OPENAI_MODEL,
     },
     local: {
-      baseUrl: envVars.LLM_LOCAL_BASE_URL as string,
-      model: envVars.LLM_LOCAL_MODEL as string,
+      baseUrl: envVars.LLM_LOCAL_BASE_URL,
+      model: envVars.LLM_LOCAL_MODEL,
     },
   },
 };
 
 export const devtoolsConfig = {
-  enabled: envVars.DEVTOOLS_ENABLED as boolean,
+  enabled: envVars.DEVTOOLS_ENABLED,
   defaultUser: {
-    email: envVars.DEVTOOLS_DEFAULT_USER_EMAIL as string,
-    name: envVars.DEVTOOLS_DEFAULT_USER_NAME as string,
-    roles: (envVars.DEVTOOLS_DEFAULT_USER_ROLES as string)
+    email: envVars.DEVTOOLS_DEFAULT_USER_EMAIL,
+    name: envVars.DEVTOOLS_DEFAULT_USER_NAME,
+    roles: envVars.DEVTOOLS_DEFAULT_USER_ROLES
       .split(',')
       .map(role => role.trim())
       .filter(role => role.length > 0),
-    password: envVars.DEVTOOLS_DEFAULT_USER_PASSWORD as string,
-    isAdmin: envVars.DEVTOOLS_DEFAULT_USER_IS_ADMIN as boolean,
+    password: envVars.DEVTOOLS_DEFAULT_USER_PASSWORD,
+    isAdmin: envVars.DEVTOOLS_DEFAULT_USER_IS_ADMIN,
   },
 };

@@ -1,6 +1,6 @@
-import { AppointmentDTO } from '@walkinwatch/common/types';
+import type { AppointmentDTO } from '@walkinwatch/common/types';
 
-import { AppointmentRepository } from '../repositories/appointmentRepository';
+import type { AppointmentRepository } from '../repositories/appointmentRepository';
 
 interface DailyMetrics {
   date: string;
@@ -40,7 +40,7 @@ export class AnalyticsService {
 
   private calculateAverageWaitTime(appointments: AppointmentDTO[]): number {
     const completedAppointments = appointments.filter(
-      app => app.status === 'COMPLETED' && app.checkInTime && app.serviceStartTime
+      app => app.status === 'COMPLETED' && app.checkInTime && app.serviceStartTime,
     );
 
     if (completedAppointments.length === 0) {
@@ -61,7 +61,7 @@ export class AnalyticsService {
     const appointments = await this.appointmentRepository.findByClinicIdAndDateRange(
       clinicId,
       startDate,
-      endDate
+      endDate,
     );
 
     const dailyMetrics = new Map<string, DailyMetrics>();
@@ -77,7 +77,7 @@ export class AnalyticsService {
           completedAppointments: 0,
           cancelledAppointments: 0,
           averageWaitTime: 0,
-          peakHours: []
+          peakHours: [],
         });
       }
 
@@ -102,13 +102,12 @@ export class AnalyticsService {
     for (let i = 0; i < entries.length; i++) {
       const [dateKey, metrics] = entries[i];
       const dailyAppointments = appointments.filter(
-        (app: AppointmentDTO) => (app.startTime instanceof Date ? app.startTime : new Date(app.startTime)).toISOString().split('T')[0] === dateKey
+        (app: AppointmentDTO) => (app.startTime instanceof Date ? app.startTime : new Date(app.startTime)).toISOString().split('T')[0] === dateKey,
       );
       metrics.averageWaitTime = this.calculateAverageWaitTime(dailyAppointments);
       metrics.peakHours = this.calculatePeakHours(dailyAppointments);
     }
 
-    const totalDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 3600 * 24));
     const totalAppointments = appointments.length;
     const cancelledAppointments = appointments.filter(a => a.status === 'CANCELLED').length;
     const overallAverageWaitTime = this.calculateAverageWaitTime(appointments);
@@ -131,8 +130,8 @@ export class AnalyticsService {
       weeklyTrends: {
         busyDays,
         averageWaitTime: overallAverageWaitTime,
-        cancellationRate: (cancelledAppointments / totalAppointments) * 100
-      }
+        cancellationRate: (cancelledAppointments / totalAppointments) * 100,
+      },
     };
   }
 } 

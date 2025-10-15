@@ -25,7 +25,7 @@ const COMMON_PASSWORDS = [
   'password', 'password123', '123456', '12345678', 'qwerty', 'abc123',
   'monkey', '1234567', 'letmein', 'trustno1', 'dragon', 'baseball',
   'iloveyou', 'master', 'sunshine', 'ashley', 'bailey', 'passw0rd',
-  'shadow', '123123', '654321', 'superman', 'qazwsx', 'michael'
+  'shadow', '123123', '654321', 'superman', 'qazwsx', 'michael',
 ];
 
 // Default password requirements
@@ -37,7 +37,7 @@ export const DEFAULT_REQUIREMENTS: PasswordRequirements = {
   requireNumbers: true,
   requireSpecialChars: true,
   preventCommonPasswords: true,
-  preventUserInfo: true
+  preventUserInfo: true,
 };
 
 /**
@@ -46,7 +46,7 @@ export const DEFAULT_REQUIREMENTS: PasswordRequirements = {
 export function validatePassword(
   password: string,
   requirements: PasswordRequirements = DEFAULT_REQUIREMENTS,
-  userInfo?: { email?: string; name?: string }
+  userInfo?: { email?: string; name?: string },
 ): PasswordValidationResult {
   const errors: string[] = [];
   let score = 100;
@@ -57,7 +57,7 @@ export function validatePassword(
       isValid: false,
       errors: ['Password is required'],
       strength: 'weak',
-      score: 0
+      score: 0,
     };
   }
 
@@ -91,7 +91,7 @@ export function validatePassword(
     score -= 15;
   }
 
-  if (requirements.requireSpecialChars && !/[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\/'`~;]/.test(password)) {
+  if (requirements.requireSpecialChars && !/[^A-Za-z0-9]/.test(password)) {
     errors.push('Password must contain at least one special character');
     score -= 15;
   }
@@ -165,7 +165,7 @@ export function validatePassword(
   const hasUpper = /[A-Z]/.test(password);
   const hasLower = /[a-z]/.test(password);
   const hasNumber = /\d/.test(password);
-  const hasSpecial = /[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\/'`~;]/.test(password);
+  const hasSpecial = /[^A-Za-z0-9]/.test(password);
   const typeCount = [hasUpper, hasLower, hasNumber, hasSpecial].filter(Boolean).length;
 
   if (typeCount === 4) score = Math.min(100, score + 10);
@@ -174,7 +174,7 @@ export function validatePassword(
     isValid: errors.length === 0,
     errors,
     strength,
-    score: Math.max(0, Math.min(100, score))
+    score: Math.max(0, Math.min(100, score)),
   };
 }
 
@@ -205,7 +205,7 @@ export function getPasswordSuggestions(result: PasswordValidationResult): string
  * Check if password has been breached (requires external API integration)
  * This is a placeholder for future implementation with Have I Been Pwned API
  */
-export async function checkPasswordBreach(password: string): Promise<boolean> {
+export async function checkPasswordBreach(_password: string): Promise<boolean> {
   // TODO: Implement with HIBP API
   // For now, return false (not breached)
   return false;

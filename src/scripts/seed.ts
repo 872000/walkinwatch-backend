@@ -3,10 +3,14 @@
  * Run with: npm run seed
  */
 
-import { MongoClient, Db, ObjectId } from 'mongodb';
+import { resolve } from 'path';
+
+import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
+import type { ClinicDTO } from '@walkinwatch/common/types';
 import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
-import { resolve } from 'path';
+import { MongoClient, ObjectId } from 'mongodb';
+import type { Db } from 'mongodb';
 
 // Load environment variables
 dotenv.config({ path: resolve(__dirname, '../../.env') });
@@ -24,16 +28,25 @@ interface SeedUser {
 
 interface SeedAppointment {
   _id: ObjectId;
-  patientName: string;
-  provider: string;
-  reason: string;
+  clinicId: string;
+  createdBy: string;
+  patientId: string;
   startTime: Date;
   durationMinutes: number;
   status: string;
-  contactInfo?: string;
-  notes?: string;
+  waitTime?: number;
+  providerId?: string | null;
+  providerName?: string | null;
+  patientName?: string | null;
+  reasonCode?: string | null;
+  notes?: string | null;
+  contactInfo?: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+interface SeedClinic extends Omit<ClinicDTO, 'id'> {
+  _id: string;
 }
 
 class DatabaseSeeder {
@@ -68,9 +81,10 @@ class DatabaseSeeder {
     await Promise.all([
       this.db.collection('users').deleteMany({}),
       this.db.collection('appointments').deleteMany({}),
+      this.db.collection('clinics').deleteMany({}),
       this.db.collection('walkIns').deleteMany({}),
       this.db.collection('sessions').deleteMany({}),
-      this.db.collection('auditLogs').deleteMany({})
+      this.db.collection('auditLogs').deleteMany({}),
     ]);
     console.log('✅ Collections cleared');
   }
@@ -93,7 +107,7 @@ class DatabaseSeeder {
         isAdmin: true,
         roles: ['admin', 'staff'],
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId('507f1f77bcf86cd799439012'),
@@ -103,7 +117,7 @@ class DatabaseSeeder {
         isAdmin: false,
         roles: ['staff'],
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId('507f1f77bcf86cd799439013'),
@@ -113,7 +127,7 @@ class DatabaseSeeder {
         isAdmin: false,
         roles: ['viewer'],
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId('507f1f77bcf86cd799439014'),
@@ -123,7 +137,7 @@ class DatabaseSeeder {
         isAdmin: false,
         roles: ['staff'],
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId('507f1f77bcf86cd799439015'),
@@ -133,12 +147,86 @@ class DatabaseSeeder {
         isAdmin: false,
         roles: ['provider', 'staff'],
         createdAt: new Date(),
-        updatedAt: new Date()
-      }
+        updatedAt: new Date(),
+      },
     ];
 
-    await this.db.collection('users').insertMany(users);
-    console.log(`✅ Created ${users.length} test users`);
+    const userOperations = users.map((user) => ({
+      replaceOne: {
+        filter: { _id: user._id },
+        replacement: user,
+        upsert: true,
+      },
+    }));
+
+    await this.db.collection('users').bulkWrite(userOperations, { ordered: false });
+    console.log(`✅ Seeded ${users.length} test users`);
+  }
+
+  async seedClinics(): Promise<void> {
+    if (!this.db) throw new Error('Database not connected');
+
+    console.log('🏥 Creating clinic directory...');
+
+    const now = new Date();
+    const clinics: SeedClinic[] = [
+      {
+        _id: DEFAULT_CLINIC_ID,
+        code: DEFAULT_CLINIC_ID,
+        name: 'Downtown Walk-In Clinic',
+        timezone: 'America/Toronto',
+        phoneNumber: '(905) 555-0100',
+        addressLine1: '123 Main Street',
+        city: 'Oakville',
+        province: 'ON',
+        postalCode: 'L6H 0H0',
+        country: 'CA',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        _id: 'lakeview-clinic',
+        code: 'lakeview-clinic',
+        name: 'Lakeview Family Practice',
+        timezone: 'America/Toronto',
+        phoneNumber: '(905) 555-0111',
+        addressLine1: '45 Lakeview Avenue',
+        city: 'Oakville',
+        province: 'ON',
+        postalCode: 'L6J 2Y4',
+        country: 'CA',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        _id: 'uptown-after-hours',
+        code: 'uptown-after-hours',
+        name: 'Uptown After-Hours Care',
+        timezone: 'America/Toronto',
+        phoneNumber: '(905) 555-0145',
+        addressLine1: '780 Uptown Boulevard',
+        city: 'Oakville',
+        province: 'ON',
+        postalCode: 'L6H 5Z6',
+        country: 'CA',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+
+    const clinicOperations = clinics.map((clinic) => ({
+      replaceOne: {
+        filter: { _id: clinic._id },
+        replacement: clinic,
+        upsert: true,
+      },
+    }));
+
+    await this.db.collection<SeedClinic>('clinics').bulkWrite(clinicOperations, { ordered: false });
+    console.log(`✅ Seeded ${clinics.length} clinics`);
   }
 
   async seedAppointments(): Promise<void> {
@@ -149,70 +237,100 @@ class DatabaseSeeder {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0);
 
+    const demoPatientId = '507f1f77bcf86cd799439011';
+    const demoStaffId = '507f1f77bcf86cd799439012';
+    const demoProviderId = '507f1f77bcf86cd799439015';
+    const clinicId = DEFAULT_CLINIC_ID ?? 'clinic-1';
+
     const appointments: SeedAppointment[] = [
       {
         _id: new ObjectId(),
-        patientName: 'John Doe',
-        provider: 'Dr. Jane Smith',
-        reason: 'Annual Checkup',
+        clinicId,
+        createdBy: demoStaffId,
+        patientId: demoPatientId,
         startTime: new Date(today.getTime() + 0 * 60 * 60 * 1000), // 9:00 AM
         durationMinutes: 30,
         status: 'SCHEDULED',
+        waitTime: 0,
+        providerId: demoProviderId,
+        providerName: 'Dr. Jane Smith',
+        patientName: 'John Doe',
+        reasonCode: 'ANNUAL',
         contactInfo: 'john.doe@example.com',
         notes: 'First time patient',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId(),
-        patientName: 'Jane Wilson',
-        provider: 'Dr. Jane Smith',
-        reason: 'Follow-up Visit',
+        clinicId,
+        createdBy: demoStaffId,
+        patientId: demoPatientId,
         startTime: new Date(today.getTime() + 1 * 60 * 60 * 1000), // 10:00 AM
         durationMinutes: 15,
         status: 'SCHEDULED',
+        waitTime: 0,
+        providerId: demoProviderId,
+        providerName: 'Dr. Jane Smith',
+        patientName: 'Jane Wilson',
+        reasonCode: 'FOLLOW_UP',
         contactInfo: '555-0101',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId(),
-        patientName: 'Robert Johnson',
-        provider: 'Dr. Jane Smith',
-        reason: 'Vaccination',
+        clinicId,
+        createdBy: demoStaffId,
+        patientId: demoPatientId,
         startTime: new Date(today.getTime() + 2 * 60 * 60 * 1000), // 11:00 AM
         durationMinutes: 15,
         status: 'CHECKED_IN',
+        waitTime: 5,
+        providerId: demoProviderId,
+        providerName: 'Dr. Jane Smith',
+        patientName: 'Robert Johnson',
+        reasonCode: 'IMMUNIZATION',
         contactInfo: 'robert.j@example.com',
         notes: 'Flu shot',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId(),
-        patientName: 'Emily Chen',
-        provider: 'Dr. Jane Smith',
-        reason: 'Consultation',
+        clinicId,
+        createdBy: demoStaffId,
+        patientId: demoPatientId,
         startTime: new Date(today.getTime() + 3 * 60 * 60 * 1000), // 12:00 PM
         durationMinutes: 45,
         status: 'SCHEDULED',
+        waitTime: 0,
+        providerId: demoProviderId,
+        providerName: 'Dr. Jane Smith',
+        patientName: 'Emily Chen',
+        reasonCode: 'CONSULT',
         contactInfo: '555-0102',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       },
       {
         _id: new ObjectId(),
-        patientName: 'Michael Brown',
-        provider: 'Dr. Jane Smith',
-        reason: 'Blood Work Review',
+        clinicId,
+        createdBy: demoStaffId,
+        patientId: demoPatientId,
         startTime: new Date(today.getTime() - 2 * 60 * 60 * 1000), // 7:00 AM (past)
         durationMinutes: 20,
         status: 'COMPLETED',
+        waitTime: 8,
+        providerId: demoProviderId,
+        providerName: 'Dr. Jane Smith',
+        patientName: 'Michael Brown',
+        reasonCode: 'LAB_REVIEW',
         contactInfo: 'mbrown@example.com',
         notes: 'Results discussed',
         createdAt: new Date(),
-        updatedAt: new Date()
-      }
+        updatedAt: new Date(),
+      },
     ];
 
     await this.db.collection('appointments').insertMany(appointments);
@@ -228,12 +346,19 @@ class DatabaseSeeder {
     await this.db.collection('users').createIndex({ email: 1 }, { unique: true });
     await this.db.collection('users').createIndex({ createdAt: -1 });
 
+    // Clinic indexes
+    await this.db.collection('clinics').createIndex({ code: 1 }, { unique: true });
+    await this.db.collection('clinics').createIndex({ isActive: 1, name: 1 });
+
     // Appointment indexes
     await this.db.collection('appointments').createIndex({ startTime: 1 });
     await this.db.collection('appointments').createIndex({ status: 1 });
-    await this.db.collection('appointments').createIndex(
-      { patientName: 'text', provider: 'text' }
-    );
+    await this.db.collection('appointments').createIndex({
+      patientName: 'text',
+      providerName: 'text',
+      reasonCode: 'text',
+      notes: 'text',
+    });
 
     // Walk-in indexes
     await this.db.collection('walkIns').createIndex({ status: 1, priority: -1, issuedAt: 1 });
@@ -266,6 +391,7 @@ class DatabaseSeeder {
       }
 
       await this.seedUsers();
+      await this.seedClinics();
       await this.seedAppointments();
       await this.createIndexes();
 
@@ -293,4 +419,4 @@ class DatabaseSeeder {
 
 // Run the seeder
 const seeder = new DatabaseSeeder();
-seeder.seed();
+void seeder.seed();

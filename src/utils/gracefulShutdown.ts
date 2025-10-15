@@ -1,7 +1,9 @@
-import { Server } from 'http';
-import { MongoClient } from 'mongodb';
+import type { Server } from 'http';
+
+import type { MongoClient } from 'mongodb';
+import type { Server as WebSocketServer } from 'ws';
+
 import { logger } from './logger';
-import { Server as WebSocketServer } from 'ws';
 
 interface ShutdownOptions {
   timeout?: number; // Timeout in milliseconds
@@ -346,7 +348,7 @@ export const setupGracefulShutdown = (
   httpServer?: Server,
   wsServer?: WebSocketServer,
   mongoClient?: MongoClient,
-  options?: ShutdownOptions
+  options?: ShutdownOptions,
 ): GracefulShutdown => {
   const instance = new GracefulShutdown(options);
 

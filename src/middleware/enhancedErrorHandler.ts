@@ -1,5 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
 import { Logger } from '@walkinwatch/common/utils';
+import type { Request, Response, NextFunction } from 'express';
+
 import { DomainError, InternalServerError } from '../errors/domainErrors';
 
 const logger = new Logger('errorHandler', ['ErrorHandler']);
@@ -25,7 +26,7 @@ export function enhancedErrorHandler(
   error: Error | DomainError,
   req: Request,
   res: Response,
-  _next: NextFunction
+  _next: NextFunction,
 ): void {
   // Generate request ID if not present
   const requestId = req.headers['x-request-id'] as string ||
@@ -133,7 +134,7 @@ export function enhancedErrorHandler(
   const internalError = new InternalServerError(
     process.env.NODE_ENV === 'production'
       ? 'An unexpected error occurred'
-      : error.message
+      : error.message,
   );
 
   const response: ErrorResponse = {
@@ -161,10 +162,12 @@ export function enhancedErrorHandler(
 /**
  * Async error wrapper to catch async errors in route handlers
  */
-export function asyncHandler<T extends Function>(fn: T): T {
-  return ((req: Request, res: Response, next: NextFunction) => {
-    Promise.resolve(fn(req, res, next)).catch(next);
-  }) as unknown as T;
+type RouteHandler = (req: Request, res: Response, next: NextFunction) => void | Promise<unknown>;
+
+export function asyncHandler<T extends RouteHandler>(fn: T): RouteHandler {
+  return (req: Request, res: Response, next: NextFunction) => {
+    void Promise.resolve(fn(req, res, next)).catch(next);
+  };
 }
 
 /**
@@ -184,40 +187,4 @@ export function notFoundHandler(req: Request, res: Response): void {
   };
 
   res.status(404).json(response);
-}
-
-/**
- * Sanitize request body for logging (remove sensitive data)
- */
-function sanitizeBody(body: any): any {
-  if (!body) return body;
-
-  const sensitiveFields = ['password', 'token', 'secret', 'key', 'creditCard', 'ssn'];
-  const sanitized = { ...body };
-
-  for (const field of sensitiveFields) {
-    if (field in sanitized) {
-      sanitized[field] = '***REDACTED***';
-    }
-  }
-
-  return sanitized;
-}
-
-/**
- * Sanitize headers for logging (remove sensitive data)
- */
-function sanitizeHeaders(headers: any): any {
-  if (!headers) return headers;
-
-  const sensitiveHeaders = ['authorization', 'cookie', 'x-api-key'];
-  const sanitized = { ...headers };
-
-  for (const header of sensitiveHeaders) {
-    if (header in sanitized) {
-      sanitized[header] = '***REDACTED***';
-    }
-  }
-
-  return sanitized;
 }

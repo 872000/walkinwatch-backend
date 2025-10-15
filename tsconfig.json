@@ -11,9 +11,11 @@
     "forceConsistentCasingInFileNames": true,
     "moduleResolution": "Node16",
     "resolveJsonModule": true,
-    "typeRoots": ["./src/types", "./node_modules/@types"],
+    "typeRoots": ["./src/types", "./node_modules/@types", "../walkinwatch-common/node_modules/@types"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@walkinwatch/common": ["../walkinwatch-common/dist/index"],
+      "@walkinwatch/common/*": ["../walkinwatch-common/dist/*"]
     }
   },
   "include": ["src/**/*"],

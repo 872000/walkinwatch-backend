@@ -1,6 +1,7 @@
+import type { UserDTO, AppointmentDTO } from '@walkinwatch/common/types';
+import type { Db } from 'mongodb';
+import { MongoClient } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { Db, MongoClient } from 'mongodb';
-import { UserDTO, AppointmentDTO } from '@walkinwatch/common/types';
 
 let mongoServer: MongoMemoryServer;
 let mongoClient: MongoClient;
@@ -63,14 +64,21 @@ export function createTestAppointment(overrides?: Partial<AppointmentDTO>): Appo
 
   return {
     id: '507f1f77bcf86cd799439012',
-    patientName: 'John Doe',
-    patientEmail: 'john@example.com',
-    patientPhone: '+1234567890',
-    appointmentDate: startTime,
-    duration: 30,
-    reason: 'Regular checkup',
-    provider: 'Dr. Smith',
+    clinicId: 'clinic-1',
+    createdBy: 'patient-1',
+    patientId: 'patient-1',
+    startTime,
+    durationMinutes: 30,
     status: 'SCHEDULED',
+    waitTime: 0,
+    providerId: null,
+    providerName: null,
+    patientName: 'John Doe',
+    reasonCode: 'ROUTINE',
+    contactInfo: 'john@example.com',
+    notes: 'Regular checkup',
+    checkInTime: undefined,
+    serviceStartTime: undefined,
     createdAt: now,
     updatedAt: now,
     ...overrides,
@@ -171,7 +179,7 @@ export function assertErrorResponse(
   res: any,
   statusCode: number,
   errorCode?: string,
-  messagePattern?: string | RegExp
+  messagePattern?: string | RegExp,
 ): void {
   expect(res.status).toHaveBeenCalledWith(statusCode);
   expect(res.json).toHaveBeenCalledWith(
@@ -183,7 +191,7 @@ export function assertErrorResponse(
           message: expect.stringMatching(messagePattern),
         }),
       }),
-    })
+    }),
   );
 }
 
@@ -193,13 +201,13 @@ export function assertErrorResponse(
 export function assertSuccessResponse(
   res: any,
   statusCode: number = 200,
-  data?: any
+  data?: any,
 ): void {
   expect(res.status).toHaveBeenCalledWith(statusCode);
 
   if (data !== undefined) {
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining(data)
+      expect.objectContaining(data),
     );
   }
 }
@@ -217,7 +225,7 @@ export function randomEmail(): string {
 export function randomObjectId(): string {
   const timestamp = Math.floor(Date.now() / 1000).toString(16);
   const randomHex = Array.from({ length: 16 }, () =>
-    Math.floor(Math.random() * 16).toString(16)
+    Math.floor(Math.random() * 16).toString(16),
   ).join('');
   return timestamp + randomHex;
 }

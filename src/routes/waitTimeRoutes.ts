@@ -1,10 +1,11 @@
 import { Router } from 'express';
 
-import AuthService from '@/services/authService';
 
 import { WaitTimeController } from '../controllers/waitTimeController';
 import { authMiddleware } from '../middleware/authMiddleware';
-import { WaitTimeService } from '../services/waitTimeService';
+import type { WaitTimeService } from '../services/waitTimeService';
+
+import type AuthService from '@/services/authService';
 
 export class WaitTimeRoutes {
   private router: Router;

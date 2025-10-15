@@ -1,15 +1,12 @@
-import {
-  Collection,
-  Db,
-  Document,
-  ObjectId,
-  WithId,
-} from 'mongodb';
-
-import {
+import type {
   UpdateWaitTimeDTO,
   WaitTimeSnapshotDTO,
 } from '@walkinwatch/common/types';
+import type {
+  Collection,
+  Db,
+  Document,
+  WithId } from 'mongodb';
 
 interface WaitTimeDocument extends Omit<WaitTimeSnapshotDTO, 'id'> {
   id?: string;

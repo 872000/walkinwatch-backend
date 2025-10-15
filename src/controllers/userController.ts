@@ -1,15 +1,16 @@
-import {
+import type {
   Request,
   Response,
 } from 'express';
 
-import { UserService } from '../services/userService';
-import { BaseController } from './baseController';
 import {
   getSessionCookieClearOptions,
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
 } from '../config/authConfig';
+import type { UserService } from '../services/userService';
+
+import { BaseController } from './baseController';
 
 export class UserController extends BaseController {
   constructor(private userService: UserService) {

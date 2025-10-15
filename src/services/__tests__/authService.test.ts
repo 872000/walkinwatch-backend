@@ -1,8 +1,9 @@
+import type { UserDTO } from '@walkinwatch/common/types';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import AuthService from '../authService';
+
 import { UserRepository } from '../../repositories/userRepository';
-import { UserDTO } from '@walkinwatch/common/types';
+import AuthService from '../authService';
 
 // Mock dependencies
 jest.mock('bcrypt');
@@ -70,7 +71,7 @@ describe('AuthService', () => {
       expect(jwt.sign).toHaveBeenCalledWith(
         { email: mockUser.email },
         jwtSecret,
-        { expiresIn: jwtExpiresIn as any }
+        { expiresIn: jwtExpiresIn as any },
       );
       expect(result).toEqual({
         token,
@@ -247,7 +248,7 @@ describe('AuthService', () => {
         userId,
         expect.objectContaining({
           expiresAt: expect.any(Date),
-        })
+        }),
       );
       expect(result).toBe(newToken);
     });

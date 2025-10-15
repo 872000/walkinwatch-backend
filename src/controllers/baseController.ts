@@ -1,6 +1,7 @@
-import { Response } from 'express';
+import type { Response } from 'express';
 
 import { DuplicateEmailError } from '../errors/duplicateEmailError';
+import { ConflictError } from '../errors/conflictError';
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
 
@@ -8,7 +9,7 @@ export abstract class BaseController {
   protected sendSuccess<T>(res: Response, data: T, statusCode: number = 200): Response {
     return res.status(statusCode).json({
       status: 'success',
-      data
+      data,
     });
   }
 
@@ -16,45 +17,51 @@ export abstract class BaseController {
     if (error instanceof ValidationError) {
       return res.status(400).json({
         status: 'error',
-        message: error.message
+        message: error.message,
       });
     }
     if (error instanceof DuplicateEmailError) {
       return res.status(409).json({
         status: 'error',
-        message: error.message
+        message: error.message,
+      });
+    }
+    if (error instanceof ConflictError) {
+      return res.status(409).json({
+        status: 'error',
+        message: error.message,
       });
     }
     if (error instanceof ForbiddenError) {
       return res.status(403).json({
         status: 'error',
-        message: error.message
+        message: error.message,
       });
     }
     return res.status(500).json({
       status: 'error',
-      message: 'Internal server error'
+      message: 'Internal server error',
     });
   }
 
   protected sendUnauthorized(res: Response, message: string = 'Authentication required'): Response {
     return res.status(401).json({
       status: 'error',
-      message
+      message,
     });
   }
 
   protected sendBadRequest(res: Response, message: string = 'Bad request'): Response {
     return res.status(400).json({
       status: 'error',
-      message
+      message,
     });
   }
 
   protected sendNotFound(res: Response, message: string = 'Resource not found'): Response {
     return res.status(404).json({
       status: 'error',
-      message
+      message,
     });
   }
 } 

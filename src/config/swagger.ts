@@ -6,7 +6,7 @@ const options = {
     info: {
       title: 'WalkinWatch API Template',
       version: '0.0.1',
-      description: 'WalkinWatch API Template'
+      description: 'WalkinWatch API Template',
     },
     servers: [
       {
@@ -19,13 +19,13 @@ const options = {
         bearerAuth: {
           type: 'http',
           scheme: 'bearer',
-          bearerFormat: 'JWT'
-        }
-      }
+          bearerFormat: 'JWT',
+        },
+      },
     },
     security: [{
-      bearerAuth: []
-    }]
+      bearerAuth: [],
+    }],
   },
   apis: ['./src/routes/*.ts'],
 };

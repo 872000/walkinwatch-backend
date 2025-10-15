@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { DevtoolsController } from '@/controllers/devtoolsController';
+import type { DevtoolsController } from '@/controllers/devtoolsController';
 
 export class DevtoolsRoutes {
   private readonly router: Router;

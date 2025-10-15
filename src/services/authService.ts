@@ -1,9 +1,9 @@
+import type { UserDTO } from '@walkinwatch/common/types';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
-import { UserDTO } from '@walkinwatch/common/types';
 
-import { UserRepository } from '../repositories/userRepository';
+import type { UserRepository } from '../repositories/userRepository';
 
 class AuthService {
   private readonly SALT_ROUNDS = 10;
@@ -12,7 +12,7 @@ class AuthService {
   public constructor(
     private readonly userRepository: UserRepository,
     private readonly jwtSecret: string,
-    private readonly jwtExpiresIn: string
+    private readonly jwtExpiresIn: string,
   ) {}
 
   public async createPasswordHash(password: string): Promise<string> {
@@ -34,7 +34,7 @@ class AuthService {
     const token = this.generateToken(userWithoutId);
     let updatedUser: UserDTO;
     updatedUser = await this.updateUserToken(userDTO.id, token);
-    updatedUser = await this.updateUserSession(userDTO.id, userDTO);
+    updatedUser = await this.updateUserSession(userDTO.id);
 
     return {
       token,
@@ -56,7 +56,7 @@ class AuthService {
         return null;
       }
 
-      const updatedUser = await this.updateUserSession(user.id, user);
+      const updatedUser = await this.updateUserSession(user.id);
       return updatedUser;
     } catch (err) {
       return null;
@@ -93,7 +93,7 @@ class AuthService {
     return updateduserDTO;
   }
 
-  private async updateUserSession(userId: string, user: UserDTO): Promise<UserDTO> {
+  private async updateUserSession(userId: string): Promise<UserDTO> {
     const updatedUser: Partial<UserDTO> = {
       lastLogin: new Date(),
       expiresAt: new Date(Date.now() + this.SESSION_DURATION),
@@ -158,7 +158,7 @@ class AuthService {
     });
 
     let updatedUser = await this.updateUserToken(user.id, token);
-    updatedUser = await this.updateUserSession(updatedUser.id, updatedUser);
+    updatedUser = await this.updateUserSession(updatedUser.id);
 
     return {
       token,

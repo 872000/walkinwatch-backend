@@ -5,8 +5,8 @@ import {
   authMiddleware,
   checkPermissions,
 } from '../middleware/authMiddleware';
-import { UserRepository } from '../repositories/userRepository';
-import AuthService from '../services/authService';
+import type { UserRepository } from '../repositories/userRepository';
+import type AuthService from '../services/authService';
 import { UserService } from '../services/userService';
 
 /**
@@ -235,34 +235,34 @@ export class UserRoutes {
     this.router.use(authMiddleware(this.authService));
 
     this.router.post('/logout',
-      this.userController.logoutUser.bind(this.userController)
+      this.userController.logoutUser.bind(this.userController),
     );
 
     this.router.get('/me',
-      this.userController.getUserById.bind(this.userController)
+      this.userController.getUserById.bind(this.userController),
     );
     this.router.put('/me',
-      this.userController.updateUser.bind(this.userController)
+      this.userController.updateUser.bind(this.userController),
     );
     this.router.delete('/me',
-      this.userController.deleteUser.bind(this.userController)
+      this.userController.deleteUser.bind(this.userController),
     );
 
     this.router.get('/',
       checkPermissions({ requiredRoles: ['ADMIN'] }),
-      this.userController.getUsers.bind(this.userController)
+      this.userController.getUsers.bind(this.userController),
     );
     this.router.get('/:id',
       checkPermissions({ requiredRoles: ['ADMIN'] }),
-      this.userController.getUserById.bind(this.userController)
+      this.userController.getUserById.bind(this.userController),
     );
     this.router.put('/:id',
       checkPermissions({ requiredRoles: ['ADMIN'] }),
-      this.userController.updateUser.bind(this.userController)
+      this.userController.updateUser.bind(this.userController),
     );
     this.router.delete('/:id',
       checkPermissions({ requiredRoles: ['ADMIN'] }),
-      this.userController.deleteUser.bind(this.userController)
+      this.userController.deleteUser.bind(this.userController),
     );
   }
 

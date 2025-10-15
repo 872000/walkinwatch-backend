@@ -52,7 +52,7 @@ export abstract class DomainError extends Error {
     public readonly code: ErrorCode,
     message: string,
     public readonly statusCode: number,
-    public readonly details?: ErrorDetails
+    public readonly details?: ErrorDetails,
   ) {
     super(message);
     this.name = this.constructor.name;
@@ -103,7 +103,7 @@ export class MissingFieldError extends DomainError {
       ErrorCode.MISSING_REQUIRED_FIELD,
       `Missing required field: ${field}`,
       400,
-      { field }
+      { field },
     );
   }
 }
@@ -166,22 +166,12 @@ export class ServiceUnavailableError extends DomainError {
 }
 
 // Error type guards
-export const isAuthenticationError = (error: unknown): error is DomainError => {
-  return error instanceof DomainError && error.code.startsWith('AUTH_');
-};
+export const isAuthenticationError = (error: unknown): error is DomainError => error instanceof DomainError && error.code.startsWith('AUTH_');
 
-export const isValidationError = (error: unknown): error is DomainError => {
-  return error instanceof DomainError && error.code.startsWith('VAL_');
-};
+export const isValidationError = (error: unknown): error is DomainError => error instanceof DomainError && error.code.startsWith('VAL_');
 
-export const isBusinessError = (error: unknown): error is DomainError => {
-  return error instanceof DomainError && error.code.startsWith('BUS_');
-};
+export const isBusinessError = (error: unknown): error is DomainError => error instanceof DomainError && error.code.startsWith('BUS_');
 
-export const isDatabaseError = (error: unknown): error is DomainError => {
-  return error instanceof DomainError && error.code.startsWith('DB_');
-};
+export const isDatabaseError = (error: unknown): error is DomainError => error instanceof DomainError && error.code.startsWith('DB_');
 
-export const isSystemError = (error: unknown): error is DomainError => {
-  return error instanceof DomainError && error.code.startsWith('SYS_');
-};
+export const isSystemError = (error: unknown): error is DomainError => error instanceof DomainError && error.code.startsWith('SYS_');
