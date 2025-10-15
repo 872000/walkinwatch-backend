@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 /**
  * Database seeding script for development
  * Run with: npm run seed
@@ -6,11 +7,17 @@
 import { resolve } from 'path';
 
 import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
-import type { ClinicAvailabilitySlot, ClinicDTO } from '@walkinwatch/common/types';
+import type {
+  ClinicAvailabilitySlot,
+  ClinicDTO,
+} from '@walkinwatch/common/types';
 import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
-import { MongoClient, ObjectId } from 'mongodb';
 import type { Db } from 'mongodb';
+import {
+  MongoClient,
+  ObjectId,
+} from 'mongodb';
 
 // Load environment variables
 dotenv.config({ path: resolve(__dirname, '../../.env') });
@@ -223,13 +230,13 @@ class DatabaseSeeder {
       {
         _id: DEFAULT_CLINIC_ID,
         code: DEFAULT_CLINIC_ID,
-        name: 'Downtown Walk-In Clinic',
+        name: "Queen's Medical & Pharmacy",
         timezone: 'America/Toronto',
-        phoneNumber: '(905) 555-0100',
-        addressLine1: '123 Main Street',
+        phoneNumber: '(905) 555-0123',
+        addressLine1: '123 Queen Street',
         city: 'Oakville',
         province: 'ON',
-        postalCode: 'L6H 0H0',
+        postalCode: 'L6H 2A1',
         country: 'CA',
         isActive: true,
         createdAt: now,
@@ -249,15 +256,15 @@ class DatabaseSeeder {
         },
       },
       {
-        _id: 'lakeview-clinic',
-        code: 'lakeview-clinic',
-        name: 'Lakeview Family Practice',
+        _id: 'oakville-trafalgar-memorial-hospital',
+        code: 'oakville-trafalgar-memorial-hospital',
+        name: 'Oakville Trafalgar Memorial Hospital',
         timezone: 'America/Toronto',
-        phoneNumber: '(905) 555-0111',
-        addressLine1: '45 Lakeview Avenue',
+        phoneNumber: '(905) 555-0456',
+        addressLine1: '3001 Hospital Gate',
         city: 'Oakville',
         province: 'ON',
-        postalCode: 'L6J 2Y4',
+        postalCode: 'L6M 0L8',
         country: 'CA',
         isActive: true,
         createdAt: now,
@@ -277,15 +284,15 @@ class DatabaseSeeder {
         },
       },
       {
-        _id: 'uptown-after-hours',
-        code: 'uptown-after-hours',
-        name: 'Uptown After-Hours Care',
+        _id: 'trafalgar-medical-clinic',
+        code: 'trafalgar-medical-clinic',
+        name: 'Trafalgar Medical Clinic',
         timezone: 'America/Toronto',
-        phoneNumber: '(905) 555-0145',
-        addressLine1: '780 Uptown Boulevard',
+        phoneNumber: '(905) 555-0789',
+        addressLine1: '1235 Trafalgar Road',
         city: 'Oakville',
         province: 'ON',
-        postalCode: 'L6H 5Z6',
+        postalCode: 'L6H 3P1',
         country: 'CA',
         isActive: true,
         createdAt: now,
@@ -302,6 +309,118 @@ class DatabaseSeeder {
           services: ['Family Practice', 'Walk-in Clinic', 'Pediatrics'],
           isOpen: true,
           availableTimeSlots: generateClinicTimeSlots(3),
+        },
+      },
+      {
+        _id: 'oakville-walk-in-clinic',
+        code: 'oakville-walk-in-clinic',
+        name: 'Oakville Walk-In Clinic',
+        timezone: 'America/Toronto',
+        phoneNumber: '(905) 555-0321',
+        addressLine1: '789 Kerr Street',
+        city: 'Oakville',
+        province: 'ON',
+        postalCode: 'L6K 3C6',
+        country: 'CA',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+        metadata: {
+          location: {
+            latitude: 43.4650,
+            longitude: -79.7100,
+          },
+          waitTimeMinutes: 30,
+          rating: 3.8,
+          numberOfRatings: 167,
+          imageUrl: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=800',
+          services: ['Walk-in Clinic', 'Minor Procedures', 'Vaccinations'],
+          isOpen: true,
+          availableTimeSlots: generateClinicTimeSlots(4),
+        },
+      },
+      {
+        _id: 'burlington-medical-centre',
+        code: 'burlington-medical-centre',
+        name: 'Burlington Medical Centre',
+        timezone: 'America/Toronto',
+        phoneNumber: '(905) 555-9876',
+        addressLine1: '456 Guelph Line',
+        city: 'Burlington',
+        province: 'ON',
+        postalCode: 'L7R 3M4',
+        country: 'CA',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+        metadata: {
+          location: {
+            latitude: 43.3800,
+            longitude: -79.7650,
+          },
+          waitTimeMinutes: 25,
+          rating: 4.3,
+          numberOfRatings: 234,
+          imageUrl: 'https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=800',
+          services: ['Walk-in Clinic', 'Family Practice', 'Lab Services', 'X-Ray'],
+          isOpen: true,
+          availableTimeSlots: generateClinicTimeSlots(5),
+        },
+      },
+      {
+        _id: 'mississauga-urgent-care',
+        code: 'mississauga-urgent-care',
+        name: 'Mississauga Urgent Care',
+        timezone: 'America/Toronto',
+        phoneNumber: '(905) 555-6543',
+        addressLine1: '2345 Hurontario Street',
+        city: 'Mississauga',
+        province: 'ON',
+        postalCode: 'L5B 2E6',
+        country: 'CA',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+        metadata: {
+          location: {
+            latitude: 43.5900,
+            longitude: -79.6500,
+          },
+          waitTimeMinutes: 35,
+          rating: 4.1,
+          numberOfRatings: 412,
+          imageUrl: 'https://images.unsplash.com/photo-1519494080410-f9aa76cb4283?w=800',
+          services: ['Urgent Care', 'X-Ray', 'Lab Services', 'Minor Surgery'],
+          isOpen: true,
+          availableTimeSlots: generateClinicTimeSlots(6),
+        },
+      },
+      {
+        _id: 'hamilton-health-clinic',
+        code: 'hamilton-health-clinic',
+        name: 'Hamilton Health Clinic',
+        timezone: 'America/Toronto',
+        phoneNumber: '(905) 555-8765',
+        addressLine1: '567 Main Street West',
+        city: 'Hamilton',
+        province: 'ON',
+        postalCode: 'L8P 1K6',
+        country: 'CA',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+        metadata: {
+          location: {
+            latitude: 43.2500,
+            longitude: -79.8700,
+          },
+          waitTimeMinutes: 50,
+          rating: 3.9,
+          numberOfRatings: 178,
+          imageUrl: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800',
+          services: ['Walk-in Clinic', 'Family Practice', 'Pediatrics', 'Mental Health'],
+          isOpen: true,
+          availableTimeSlots: generateClinicTimeSlots(7),
         },
       },
     ];
