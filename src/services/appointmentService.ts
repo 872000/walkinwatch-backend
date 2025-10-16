@@ -11,6 +11,7 @@ import type { ClinicService } from './clinicService';
 
 const MANAGE_ROLES = ['ADMIN', 'STAFF'];
 const DUPLICATE_APPOINTMENT_MESSAGE = 'You already have an active appointment at this time.';
+const SLOT_UNAVAILABLE_MESSAGE = 'Selected time slot is no longer available.';
 
 export interface ClinicAvailabilityPublisher {
   notifyClinicAvailabilityChanged(clinicId: string): Promise<void>;
@@ -98,6 +99,11 @@ export class AppointmentService {
     );
     if (existingAppointment) {
       throw new ConflictError(DUPLICATE_APPOINTMENT_MESSAGE);
+    }
+
+    const slotUnavailable = await this.appointmentRepository.hasActiveAppointment(clinicId, parsedStartTime);
+    if (slotUnavailable) {
+      throw new ConflictError(SLOT_UNAVAILABLE_MESSAGE);
     }
 
     let appointment: AppointmentDTO;
@@ -226,6 +232,15 @@ export class AppointmentService {
 
       if (conflictingAppointment) {
         throw new ConflictError(DUPLICATE_APPOINTMENT_MESSAGE);
+      }
+
+      const slotUnavailable = await this.appointmentRepository.hasActiveAppointment(
+        effectiveClinicId,
+        effectiveStartTime,
+        id,
+      );
+      if (slotUnavailable) {
+        throw new ConflictError(SLOT_UNAVAILABLE_MESSAGE);
       }
     }
 

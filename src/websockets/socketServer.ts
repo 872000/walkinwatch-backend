@@ -28,6 +28,7 @@ type ClinicListingPayload = {
   name: string;
   waitTime: string;
   distance: string;
+  timezone: string;
   coordinate: Coordinates;
   rating: number;
   numberOfRatings: number;
@@ -212,12 +213,16 @@ class SocketServer extends WebSocketServer {
     const distance = this.formatDistance(requesterLocation, clinic);
     const services = this.sanitizeServices(clinic.metadata?.services);
     const availableTimeSlots = this.normalizeTimeSlots(clinic.metadata?.availableTimeSlots);
+    const timezone = typeof clinic.timezone === 'string' && clinic.timezone.trim().length > 0
+      ? clinic.timezone
+      : 'UTC';
 
     return {
       id: clinic.id,
       name: clinic.name,
       waitTime,
       distance,
+      timezone,
       coordinate: {
         latitude: clinicLocation.latitude,
         longitude: clinicLocation.longitude,

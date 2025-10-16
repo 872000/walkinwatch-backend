@@ -219,6 +219,25 @@ export class AppointmentRepository {
     return appointment ? mapAppointment(appointment) : null;
   }
 
+  public async hasActiveAppointment(
+    clinicId: string,
+    startTime: Date,
+    excludeAppointmentId?: string,
+  ): Promise<boolean> {
+    const query: Filter<Document> = {
+      clinicId,
+      startTime,
+      status: { $in: ACTIVE_STATUSES },
+    };
+
+    if (excludeAppointmentId) {
+      query._id = { $ne: new ObjectId(excludeAppointmentId) };
+    }
+
+    const appointment = await this.collection.findOne(query, { projection: { _id: 1 } });
+    return Boolean(appointment);
+  }
+
   public async update(
     id: string,
     updateData: UpdateAppointmentDTO,

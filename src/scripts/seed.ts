@@ -62,38 +62,151 @@ type SlotDefinition = {
   label: string;
 };
 
-const SLOT_TEMPLATES: SlotDefinition[] = [
-  { hour: 8, minute: 0, label: '8:00 AM' },
-  { hour: 8, minute: 30, label: '8:30 AM' },
-  { hour: 9, minute: 0, label: '9:00 AM' },
-  { hour: 9, minute: 30, label: '9:30 AM' },
-  { hour: 10, minute: 0, label: '10:00 AM' },
-  { hour: 10, minute: 30, label: '10:30 AM' },
-  { hour: 11, minute: 0, label: '11:00 AM' },
-  { hour: 11, minute: 30, label: '11:30 AM' },
-  { hour: 13, minute: 0, label: '1:00 PM' },
-  { hour: 13, minute: 30, label: '1:30 PM' },
-  { hour: 14, minute: 0, label: '2:00 PM' },
-  { hour: 14, minute: 30, label: '2:30 PM' },
-  { hour: 15, minute: 0, label: '3:00 PM' },
-  { hour: 15, minute: 30, label: '3:30 PM' },
-  { hour: 16, minute: 0, label: '4:00 PM' },
-  { hour: 16, minute: 30, label: '4:30 PM' },
+type TimeZoneDateParts = {
+  year: number;
+  month: number;
+  day: number;
+};
+
+const formatLabel = (hour: number, minute: number): string => {
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const normalizedHour = ((hour + 11) % 12) + 1;
+  const minuteLabel = minute.toString().padStart(2, '0');
+  return `${normalizedHour}:${minuteLabel} ${period}`;
+};
+
+const createSlotTemplates = (startHour: number, endHour: number): SlotDefinition[] => {
+  const templates: SlotDefinition[] = [];
+
+  for (let hour = startHour; hour < endHour; hour += 1) {
+    templates.push({ hour, minute: 0, label: formatLabel(hour, 0) });
+    templates.push({ hour, minute: 30, label: formatLabel(hour, 30) });
+  }
+
+  templates.push({ hour: endHour, minute: 0, label: formatLabel(endHour, 0) });
+
+  return templates;
+};
+
+const SLOT_TEMPLATES: SlotDefinition[] = createSlotTemplates(8, 20);
+
+const getDatePartsForTimeZone = (date: Date, timeZone: string): TimeZoneDateParts => {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+
+  const parts = formatter.formatToParts(date);
+  const lookup: Record<string, string> = {};
+  parts.forEach((part) => {
+    if (part.type !== 'literal') {
+      lookup[part.type] = part.value;
+    }
+  });
+
+  const year = Number.parseInt(lookup.year ?? '', 10);
+  const month = Number.parseInt(lookup.month ?? '', 10);
+  const day = Number.parseInt(lookup.day ?? '', 10);
+
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    throw new Error(`Unable to resolve timezone date parts for ${timeZone}`);
+  }
+
+  return { year, month, day };
+};
+
+const parseShortOffsetMinutes = (date: Date, timeZone: string): number => {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    timeZoneName: 'shortOffset',
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const parts = formatter.formatToParts(date);
+  const timeZoneName = parts.find((part) => part.type === 'timeZoneName')?.value ?? 'GMT+00:00';
+  const match = timeZoneName.match(/(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?/i);
+
+  if (!match) {
+    return 0;
+  }
+
+  const [, sign, hours, minutes] = match;
+  const offsetHours = Number.parseInt(hours, 10);
+  const offsetMinutes = minutes ? Number.parseInt(minutes, 10) : 0;
+  const multiplier = sign === '-' ? -1 : 1;
+
+  if (!Number.isFinite(offsetHours) || !Number.isFinite(offsetMinutes)) {
+    return 0;
+  }
+
+  return multiplier * ((offsetHours * 60) + offsetMinutes);
+};
+
+const createZonedDate = (
+  timeZone: string,
+  dateParts: TimeZoneDateParts,
+  hour: number,
+  minute: number,
+): Date => {
+  const localMillis = Date.UTC(
+    dateParts.year,
+    dateParts.month - 1,
+    dateParts.day,
+    hour,
+    minute,
+    0,
+    0,
+  );
+
+  let candidateMillis = localMillis;
+  for (let iteration = 0; iteration < 3; iteration += 1) {
+    const offsetMinutes = parseShortOffsetMinutes(new Date(candidateMillis), timeZone);
+    const adjustedMillis = localMillis - (offsetMinutes * 60 * 1000);
+    if (adjustedMillis === candidateMillis) {
+      break;
+    }
+    candidateMillis = adjustedMillis;
+  }
+
+  return new Date(candidateMillis);
+};
+
+const BUSY_SLOT_PATTERNS: number[][] = [
+  [2, 6, 10, 15, 19, 23],
+  [1, 5, 9, 13, 18, 22],
+  [3, 7, 11, 16, 20, 24],
+  [0, 4, 8, 12, 17, 21],
 ];
 
-const generateClinicTimeSlots = (seedOffset: number): ClinicAvailabilitySlot[] => {
+const generateClinicTimeSlots = (seedOffset: number, timeZone: string): ClinicAvailabilitySlot[] => {
   const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCHours(12, 0, 0, 0);
 
   const slots: ClinicAvailabilitySlot[] = [];
+  const totalSlots = SLOT_TEMPLATES.length;
 
   for (let day = 0; day < 7; day += 1) {
-    SLOT_TEMPLATES.forEach((template, index) => {
-      const slotDate = new Date(start);
-      slotDate.setUTCDate(start.getUTCDate() + day);
-      slotDate.setUTCHours(template.hour, template.minute, 0, 0);
+    const busyPattern = BUSY_SLOT_PATTERNS[(seedOffset + day) % BUSY_SLOT_PATTERNS.length];
+    // Nudge the busy slot pattern per clinic and day so each clinic feels unique but repeatable.
+    const patternShift = (seedOffset * 3 + day * 2) % totalSlots;
+    const busyIndexes = new Set(
+      busyPattern.map((index) => (index + patternShift) % totalSlots),
+    );
 
-      const isAvailable = ((day + index + seedOffset) % 4) !== 0;
+    SLOT_TEMPLATES.forEach((template, index) => {
+      const dayReference = new Date(start);
+      dayReference.setUTCDate(start.getUTCDate() + day);
+      const dateParts = getDatePartsForTimeZone(dayReference, timeZone);
+      const slotDate = createZonedDate(timeZone, dateParts, template.hour, template.minute);
+
+      const isAvailable = !busyIndexes.has(index);
 
       slots.push({
         date: slotDate.toISOString(),
@@ -252,7 +365,7 @@ class DatabaseSeeder {
           imageUrl: 'https://lh3.googleusercontent.com/p/AF1QipPv3IZfZYJYWw7fZvXl5IkkBs1kP_DV7v6_wj7h=s680-w680-h510',
           services: ['Walk-in Clinic', 'Pharmacy', 'Lab Services', 'Vaccinations'],
           isOpen: true,
-          availableTimeSlots: generateClinicTimeSlots(1),
+          availableTimeSlots: generateClinicTimeSlots(1, 'America/Toronto'),
         },
       },
       {
@@ -280,7 +393,7 @@ class DatabaseSeeder {
           imageUrl: 'https://images.unsplash.com/photo-1587351021759-3e566b6af7cc?w=800',
           services: ['Emergency', 'Urgent Care', 'Diagnostics', 'Surgery'],
           isOpen: true,
-          availableTimeSlots: generateClinicTimeSlots(2),
+          availableTimeSlots: generateClinicTimeSlots(2, 'America/Toronto'),
         },
       },
       {
@@ -308,7 +421,7 @@ class DatabaseSeeder {
           imageUrl: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=800',
           services: ['Family Practice', 'Walk-in Clinic', 'Pediatrics'],
           isOpen: true,
-          availableTimeSlots: generateClinicTimeSlots(3),
+          availableTimeSlots: generateClinicTimeSlots(3, 'America/Toronto'),
         },
       },
       {
@@ -336,7 +449,7 @@ class DatabaseSeeder {
           imageUrl: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=800',
           services: ['Walk-in Clinic', 'Minor Procedures', 'Vaccinations'],
           isOpen: true,
-          availableTimeSlots: generateClinicTimeSlots(4),
+          availableTimeSlots: generateClinicTimeSlots(4, 'America/Toronto'),
         },
       },
       {
@@ -364,7 +477,7 @@ class DatabaseSeeder {
           imageUrl: 'https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=800',
           services: ['Walk-in Clinic', 'Family Practice', 'Lab Services', 'X-Ray'],
           isOpen: true,
-          availableTimeSlots: generateClinicTimeSlots(5),
+          availableTimeSlots: generateClinicTimeSlots(5, 'America/Toronto'),
         },
       },
       {
@@ -392,7 +505,7 @@ class DatabaseSeeder {
           imageUrl: 'https://images.unsplash.com/photo-1519494080410-f9aa76cb4283?w=800',
           services: ['Urgent Care', 'X-Ray', 'Lab Services', 'Minor Surgery'],
           isOpen: true,
-          availableTimeSlots: generateClinicTimeSlots(6),
+          availableTimeSlots: generateClinicTimeSlots(6, 'America/Toronto'),
         },
       },
       {
@@ -420,7 +533,7 @@ class DatabaseSeeder {
           imageUrl: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800',
           services: ['Walk-in Clinic', 'Family Practice', 'Pediatrics', 'Mental Health'],
           isOpen: true,
-          availableTimeSlots: generateClinicTimeSlots(7),
+          availableTimeSlots: generateClinicTimeSlots(7, 'America/Toronto'),
         },
       },
     ];

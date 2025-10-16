@@ -10,7 +10,7 @@ import type { ClinicService } from '../clinicService';
 const futureISO = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
 describe('AppointmentService', () => {
-  let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners'>>;
+  let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners' | 'hasActiveAppointment'>>;
   let clinicService: jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;
   let clinicAvailabilityPublisher: jest.Mocked<ClinicAvailabilityPublisher>;
   let service: AppointmentService;
@@ -23,7 +23,8 @@ describe('AppointmentService', () => {
       findByUserId: jest.fn(),
       findAll: jest.fn(),
       findActiveByClinicAndStartTimeForOwners: jest.fn().mockResolvedValue(null),
-    } as unknown as jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners'>>;
+      hasActiveAppointment: jest.fn().mockResolvedValue(false),
+    } as unknown as jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners' | 'hasActiveAppointment'>>;
     clinicService = {
       ensureClinicExists: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;
@@ -116,6 +117,7 @@ describe('AppointmentService', () => {
     expect(appointment.durationMinutes).toBe(30);
     expect(appointment.patientName).toBe(user.name);
     expect(clinicService.ensureClinicExists).toHaveBeenCalledWith(payload.clinicId);
+    expect(repository.hasActiveAppointment).toHaveBeenCalledWith(payload.clinicId, expect.any(Date));
     expect(clinicAvailabilityPublisher.notifyClinicAvailabilityChanged).toHaveBeenCalledWith(payload.clinicId);
   });
 
@@ -151,6 +153,19 @@ describe('AppointmentService', () => {
     );
     expect(appointment.createdBy).toBe(user.id);
     expect(appointment.patientId).toBe(payload.patientId);
+  });
+
+  it('rejects when another appointment already occupies the slot', async () => {
+    const user = createTestUser();
+    const payload: CreateAppointmentDTO = {
+      clinicId: 'clinic-occupied',
+      startTime: futureISO(),
+    };
+
+    repository.hasActiveAppointment.mockResolvedValueOnce(true);
+
+    await expect(service.createAppointment(payload, user)).rejects.toThrow('Selected time slot is no longer available.');
+    expect(repository.create).not.toHaveBeenCalled();
   });
 
   describe('getClinicAppointments', () => {
