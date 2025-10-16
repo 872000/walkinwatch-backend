@@ -1,5 +1,3 @@
-import { envConfig } from '@/config/env';
-import { resolveProfile } from '@/config/prompts';
 
 import { GeminiProvider } from './providers/geminiProvider';
 import { LocalOllamaProvider } from './providers/localOllamaProvider';
@@ -11,6 +9,9 @@ import type {
   LLMRequest,
   LLMResponse,
 } from './types';
+
+import { envConfig } from '@/config/env';
+import { resolveProfile } from '@/config/prompts';
 
 const PROVIDER_ORDER: LLMProviderName[] = ['gemini', 'openai', 'local'];
 

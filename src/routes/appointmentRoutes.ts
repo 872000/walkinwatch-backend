@@ -1,12 +1,15 @@
-import { Request, Response, Router } from 'express';
-
-import AuthService from '@/services/authService';
 import type { AppointmentStatus } from '@walkinwatch/common/types';
+import type { Request, Response } from 'express';
+import { Router } from 'express';
+
 
 
 import { AppointmentController } from '../controllers/appointmentController';
 import { authMiddleware } from '../middleware/authMiddleware';
-import { AppointmentService } from '../services/appointmentService';
+import { appointmentSchemas, validate } from '../middleware/validation';
+import type { AppointmentService } from '../services/appointmentService';
+
+import type AuthService from '@/services/authService';
 
 /**
  * @swagger
@@ -16,19 +19,34 @@ import { AppointmentService } from '../services/appointmentService';
  *       type: object
  *       required:
  *         - clinicId
- *         - date
- *         - timeSlot
+ *         - startTime
  *       properties:
  *         clinicId:
  *           type: string
- *           example: "1"
- *         date:
+ *           example: "clinic-123"
+ *         startTime:
  *           type: string
  *           format: date-time
- *           example: "2024-12-17T05:00:00Z"
- *         timeSlot:
+ *           example: "2024-12-17T14:30:00Z"
+ *         patientId:
  *           type: string
- *           example: "8:00 AM"
+ *           nullable: true
+ *           description: Optional patient identifier; defaults to authenticated user
+ *         providerId:
+ *           type: string
+ *           nullable: true
+ *         reasonCode:
+ *           type: string
+ *           nullable: true
+ *         notes:
+ *           type: string
+ *           nullable: true
+ *         durationMinutes:
+ *           type: integer
+ *           example: 30
+ *         contactInfo:
+ *           type: string
+ *           nullable: true
  *     AppointmentDTO:
  *       type: object
  *       properties:
@@ -36,24 +54,47 @@ import { AppointmentService } from '../services/appointmentService';
  *           type: string
  *         clinicId:
  *           type: string
- *         userId:
+ *         createdBy:
  *           type: string
- *         date:
+ *         patientId:
+ *           type: string
+ *           nullable: true
+ *         startTime:
  *           type: string
  *           format: date-time
- *         timeSlot:
- *           type: string
  *         status:
  *           type: string
- *           enum: [SCHEDULED, CANCELLED, COMPLETED, NO_SHOW]
+ *           enum: [SCHEDULED, CHECKED_IN, IN_SESSION, COMPLETED, CANCELLED, NO_SHOW]
+ *         durationMinutes:
+ *           type: integer
  *         waitTime:
- *           type: number
+ *           type: integer
+ *         providerId:
+ *           type: string
+ *           nullable: true
+ *         reasonCode:
+ *           type: string
+ *           nullable: true
+ *         notes:
+ *           type: string
+ *           nullable: true
+ *         contactInfo:
+ *           type: string
+ *           nullable: true
  *         checkInTime:
  *           type: string
  *           format: date-time
+ *           nullable: true
  *         serviceStartTime:
  *           type: string
  *           format: date-time
+ *           nullable: true
+ *         patientName:
+ *           type: string
+ *           nullable: true
+ *         providerName:
+ *           type: string
+ *           nullable: true
  *         createdAt:
  *           type: string
  *           format: date-time
@@ -288,19 +329,56 @@ export class AppointmentRoutes {
       return this.appointmentController.updateStatus(req, res);
     };
 
-    this.router.post('/', this.appointmentController.createAppointment.bind(this.appointmentController));
-    this.router.get('/', this.appointmentController.getAppointments.bind(this.appointmentController));
-    this.router.get('/:id', this.appointmentController.getAppointmentById.bind(this.appointmentController));
-    this.router.put('/:id', this.appointmentController.updateAppointment.bind(this.appointmentController));
-    this.router.patch('/:id/status', this.appointmentController.updateStatus.bind(this.appointmentController));
+    this.router.post(
+      '/',
+      validate(appointmentSchemas.create),
+      this.appointmentController.createAppointment.bind(this.appointmentController),
+    );
+    this.router.get(
+      '/',
+      validate(appointmentSchemas.list),
+      this.appointmentController.getAppointments.bind(this.appointmentController),
+    );
+    this.router.get(
+      '/:id',
+      validate(appointmentSchemas.getById),
+      this.appointmentController.getAppointmentById.bind(this.appointmentController),
+    );
+    this.router.put(
+      '/:id',
+      validate(appointmentSchemas.update),
+      this.appointmentController.updateAppointment.bind(this.appointmentController),
+    );
+    this.router.patch(
+      '/:id/status',
+      validate(appointmentSchemas.statusUpdate),
+      this.appointmentController.updateStatus.bind(this.appointmentController),
+    );
 
-    this.router.post('/:id/check-in', withStatus('CHECKED_IN'));
-    this.router.post('/:id/start-service', withStatus('IN_SESSION'));
-    this.router.post('/:id/complete', withStatus('COMPLETED'));
-    this.router.post('/:id/cancel', withStatus('CANCELLED'));
+    this.router.post(
+      '/:id/check-in',
+      validate(appointmentSchemas.getById),
+      withStatus('CHECKED_IN'),
+    );
+    this.router.post(
+      '/:id/start-service',
+      validate(appointmentSchemas.getById),
+      withStatus('IN_SESSION'),
+    );
+    this.router.post(
+      '/:id/complete',
+      validate(appointmentSchemas.getById),
+      withStatus('COMPLETED'),
+    );
+    this.router.post(
+      '/:id/cancel',
+      validate(appointmentSchemas.getById),
+      withStatus('CANCELLED'),
+    );
     this.router.post(
       '/:id/set-wait-time',
-      this.appointmentController.setWaitTime.bind(this.appointmentController)
+      validate(appointmentSchemas.setWaitTime),
+      this.appointmentController.setWaitTime.bind(this.appointmentController),
     );
   }
 

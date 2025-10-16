@@ -1,8 +1,9 @@
 import axios from 'axios';
 
+import type { LLMProvider, LLMRequest, LLMResponse } from '../types';
+
 import { envConfig } from '@/config/env';
 import { resolveProfile } from '@/config/prompts';
-import type { LLMProvider, LLMRequest, LLMResponse } from '../types';
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 

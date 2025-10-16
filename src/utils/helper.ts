@@ -1,6 +1,4 @@
-export const formatResponse = (data: any) => {
-  return {
-    success: true,
-    data,
-  };
-};
+export const formatResponse = (data: any) => ({
+  success: true,
+  data,
+});

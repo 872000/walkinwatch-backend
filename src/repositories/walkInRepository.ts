@@ -1,18 +1,14 @@
-import {
-  Collection,
-  Db,
-  Document,
-  ObjectId,
-  WithId,
-} from 'mongodb';
-
-import {
+import type {
   CreateWalkInDTO,
   UpdateWalkInDTO,
   WalkInPriority,
   WalkInStatus,
   WalkInTicketDTO,
 } from '@walkinwatch/common/types';
+import type {
+  Collection,
+  Db } from 'mongodb';
+import { ObjectId } from 'mongodb';
 
 interface WalkInDocument extends Omit<WalkInTicketDTO, 'id'> {
   id?: string;
@@ -21,7 +17,7 @@ interface WalkInDocument extends Omit<WalkInTicketDTO, 'id'> {
 }
 
 const mapTicket = (ticket: any): WalkInTicketDTO => {
-  const { _id, priorityRank, ...rest } = ticket as WalkInDocument;
+  const { _id, ...rest } = ticket as WalkInDocument;
   return {
     id: _id ? _id.toString() : (ticket.id as string),
     ...rest,

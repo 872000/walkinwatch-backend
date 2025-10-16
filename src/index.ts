@@ -1,5 +1,6 @@
+import type {
+  Db } from 'mongodb';
 import {
-  Db,
   MongoClient,
 } from 'mongodb';
 
@@ -23,4 +24,4 @@ async function startServer() {
   }
 }
 
-startServer();
+void startServer();

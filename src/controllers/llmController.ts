@@ -2,9 +2,10 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { BaseController } from './baseController';
-import type { LLMService } from '@/services/llm/llmService';
-import type { LlmLogRepository } from '@/repositories/llmLogRepository';
+
 import { envConfig } from '@/config/env';
+import type { LlmLogRepository } from '@/repositories/llmLogRepository';
+import type { LLMService } from '@/services/llm/llmService';
 
 const ChatSchema = z.object({
   provider: z.enum(['gemini', 'openai', 'local']).optional(),

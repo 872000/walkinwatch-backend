@@ -1,11 +1,11 @@
 import { Router } from 'express';
 
+import { LlmController } from '@/controllers/llmController';
 import { authMiddleware } from '@/middleware/authMiddleware';
 import { apiRateLimiter } from '@/middleware/security';
+import type { LlmLogRepository } from '@/repositories/llmLogRepository';
 import type AuthService from '@/services/authService';
 import type { LLMService } from '@/services/llm/llmService';
-import { LlmController } from '@/controllers/llmController';
-import type { LlmLogRepository } from '@/repositories/llmLogRepository';
 
 export class LlmRoutes {
   private readonly router: Router;

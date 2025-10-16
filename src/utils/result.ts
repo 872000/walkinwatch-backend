@@ -23,7 +23,7 @@ export class Ok<T> {
     return this.value;
   }
 
-  unwrapOr(defaultValue: T): T {
+  unwrapOr(_defaultValue: T): T {
     return this.value;
   }
 
@@ -93,7 +93,7 @@ export const isErr = <T, E>(result: Result<T, E>): result is Err<E> => result.er
 
 // Utility functions
 export const fromPromise = async <T>(
-  promise: Promise<T>
+  promise: Promise<T>,
 ): Promise<Result<T, Error>> => {
   try {
     const value = await promise;
@@ -104,7 +104,7 @@ export const fromPromise = async <T>(
 };
 
 export const fromThrowable = <T>(
-  fn: () => T
+  fn: () => T,
 ): Result<T, Error> => {
   try {
     return ok(fn());
@@ -114,7 +114,7 @@ export const fromThrowable = <T>(
 };
 
 export const collect = <T, E>(
-  results: Result<T, E>[]
+  results: Result<T, E>[],
 ): Result<T[], E> => {
   const values: T[] = [];
 
@@ -129,7 +129,7 @@ export const collect = <T, E>(
 };
 
 export const collectAll = <T, E>(
-  results: Result<T, E>[]
+  results: Result<T, E>[],
 ): { successes: T[]; failures: E[] } => {
   const successes: T[] = [];
   const failures: E[] = [];

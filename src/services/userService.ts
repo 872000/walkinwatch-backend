@@ -1,19 +1,21 @@
-import bcrypt from 'bcrypt';
 
-import { UserRepository } from '@/repositories/userRepository';
-import {
+import type {
   UserDTO,
   UserRegistrationDTO,
 } from '@walkinwatch/common/types';
+import bcrypt from 'bcrypt';
 
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
-import AuthService from './authService';
+
+import type AuthService from './authService';
+
+import type { UserRepository } from '@/repositories/userRepository';
 
 export class UserService {
   constructor(
     private userRepository: UserRepository,
-    private authService: AuthService
+    private authService: AuthService,
   ) {
     this.userRepository = userRepository;
     this.authService = authService;
@@ -78,7 +80,7 @@ export class UserService {
       name: registrationDto.name,
       email: registrationDto.email,
       passwordHash,
-      roles: ['STAFF'],
+      roles: ['PATIENT'],
       lastLogin: new Date(),
     };
 

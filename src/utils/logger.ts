@@ -1,7 +1,8 @@
+import path from 'path';
+
+import type { NextFunction, Request } from 'express';
 import winston, { format } from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
-import { Request } from 'express';
-import path from 'path';
 
 // Define log levels
 const levels = {
@@ -33,7 +34,7 @@ const logFormat = format.combine(
   format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss.SSS' }),
   format.errors({ stack: true }),
   format.splat(),
-  format.json()
+  format.json(),
 );
 
 // Console format for development
@@ -50,7 +51,7 @@ const consoleFormat = format.combine(
     }
 
     return msg;
-  })
+  }),
 );
 
 /**
@@ -73,7 +74,7 @@ class Logger {
         new winston.transports.Console({
           level: isDevelopment ? 'debug' : 'info',
           format: isDevelopment ? consoleFormat : logFormat,
-        })
+        }),
       );
     }
 
@@ -89,7 +90,7 @@ class Logger {
           maxFiles: '30d',
           format: logFormat,
           zippedArchive: true,
-        })
+        }),
       );
 
       // Combined log file
@@ -101,7 +102,7 @@ class Logger {
           maxFiles: '14d',
           format: logFormat,
           zippedArchive: true,
-        })
+        }),
       );
 
       // HTTP request log file
@@ -114,7 +115,7 @@ class Logger {
           maxFiles: '7d',
           format: logFormat,
           zippedArchive: true,
-        })
+        }),
       );
     }
 
@@ -274,7 +275,7 @@ class Logger {
    * Create request logger middleware
    */
   public requestLogger() {
-    return (req: Request, res: any, next: Function) => {
+    return (req: Request, res: any, next: NextFunction) => {
       const startTime = Date.now();
 
       // Log request
@@ -393,12 +394,10 @@ export const auditLog = (action: string, userId: string, details?: any) => {
 
 // Performance logging
 export const perfLog = {
-  start: (operation: string): { operation: string; startTime: number } => {
-    return {
-      operation,
-      startTime: Date.now(),
-    };
-  },
+  start: (operation: string): { operation: string; startTime: number } => ({
+    operation,
+    startTime: Date.now(),
+  }),
   end: (context: { operation: string; startTime: number }, meta?: any) => {
     const duration = Date.now() - context.startTime;
     logger.verbose(`Performance: ${context.operation}`, {

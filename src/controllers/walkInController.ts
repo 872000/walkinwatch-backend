@@ -1,11 +1,12 @@
-import {
+import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
+import type {
   Request,
   Response,
 } from 'express';
 
-import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
 
-import { WalkInService } from '../services/walkInService';
+import type { WalkInService } from '../services/walkInService';
+
 import { BaseController } from './baseController';
 
 export class WalkInController extends BaseController {

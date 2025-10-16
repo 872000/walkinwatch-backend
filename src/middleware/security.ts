@@ -1,10 +1,12 @@
-import helmet from 'helmet';
+import { createHash } from 'crypto';
+
+import compression from 'compression';
+import type { Request, Response, NextFunction, RequestHandler } from 'express';
+import mongoSanitize from 'express-mongo-sanitize';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import slowDown from 'express-slow-down';
-import mongoSanitize from 'express-mongo-sanitize';
-import compression from 'compression';
-import { Request, Response, NextFunction, RequestHandler } from 'express';
-import { createHash } from 'crypto';
+import helmet from 'helmet';
+
 
 /**
  * Security headers middleware using helmet
@@ -84,10 +86,10 @@ export const generalRateLimiter = rateLimit({
       },
     });
   },
-  skip: (req) => {
+  skip: (req) => 
     // Skip rate limiting for health checks
-    return req.path === '/health' || req.path === '/metrics';
-  },
+    req.path === '/health' || req.path === '/metrics'
+  ,
   keyGenerator: (req) => {
     // Use IP + User ID (if authenticated) as key
     const userId = (req as any).user?.id || 'anonymous';
@@ -144,10 +146,10 @@ export const speedLimiter = slowDown({
   delayAfter: 50, // Allow 50 requests per windowMs without delay
   delayMs: (hits) => hits * 100, // Add 100ms delay per request after delayAfter
   maxDelayMs: 2000, // Maximum delay of 2 seconds
-  skip: (req) => {
+  skip: (req) => 
     // Skip for health checks
-    return req.path === '/health' || req.path === '/metrics';
-  },
+    req.path === '/health' || req.path === '/metrics'
+  ,
 });
 
 /**
@@ -175,43 +177,39 @@ export const uploadRateLimiter = rateLimit({
 /**
  * Prevent timing attacks on authentication
  */
-export const timingSafeAuth = () => {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    const startTime = Date.now();
-    const minDelay = 500; // Minimum 500ms delay
+export const timingSafeAuth = () => async (req: Request, res: Response, next: NextFunction) => {
+  const startTime = Date.now();
+  const minDelay = 500; // Minimum 500ms delay
 
-    // Store original json method
-    const originalJson = res.json.bind(res);
+  // Store original json method
+  const originalJson = res.json.bind(res);
 
-    // Override json method to add timing delay
-    res.json = function(body: any) {
-      const elapsed = Date.now() - startTime;
-      const delay = Math.max(0, minDelay - elapsed);
+  // Override json method to add timing delay
+  res.json = function(body: any) {
+    const elapsed = Date.now() - startTime;
+    const delay = Math.max(0, minDelay - elapsed);
 
-      setTimeout(() => {
-        originalJson(body);
-      }, delay);
+    setTimeout(() => {
+      originalJson(body);
+    }, delay);
 
-      return res;
-    };
-
-    next();
+    return res;
   };
+
+  next();
 };
 
 /**
  * Request ID middleware for tracking
  */
-export const requestId = () => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const id = req.headers['x-request-id'] as string ||
+export const requestId = () => (req: Request, res: Response, next: NextFunction) => {
+  const id = req.headers['x-request-id'] as string ||
                `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-    req.headers['x-request-id'] = id;
-    res.setHeader('x-request-id', id);
+  req.headers['x-request-id'] = id;
+  res.setHeader('x-request-id', id);
 
-    next();
-  };
+  next();
 };
 
 /**
@@ -242,57 +240,53 @@ export const corsOptions = (allowedOrigins: string[]) => ({
 /**
  * IP whitelist middleware
  */
-export const ipWhitelist = (whitelist: string[]) => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const clientIp = req.ip || req.socket.remoteAddress || '';
+export const ipWhitelist = (whitelist: string[]) => (req: Request, res: Response, next: NextFunction) => {
+  const clientIp = req.ip || req.socket.remoteAddress || '';
 
-    if (whitelist.length === 0 || whitelist.includes(clientIp)) {
-      next();
-    } else {
-      res.status(403).json({
-        error: {
-          code: 'FORBIDDEN_IP',
-          message: 'Access denied from this IP address',
-        },
-      });
-    }
-  };
+  if (whitelist.length === 0 || whitelist.includes(clientIp)) {
+    next();
+  } else {
+    res.status(403).json({
+      error: {
+        code: 'FORBIDDEN_IP',
+        message: 'Access denied from this IP address',
+      },
+    });
+  }
 };
 
 /**
  * API key authentication middleware
  */
-export const apiKeyAuth = (validKeys: Set<string>) => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const apiKey = req.headers['x-api-key'] as string;
+export const apiKeyAuth = (validKeys: Set<string>) => (req: Request, res: Response, next: NextFunction) => {
+  const apiKey = req.headers['x-api-key'] as string;
 
-    if (!apiKey) {
-      return res.status(401).json({
-        error: {
-          code: 'MISSING_API_KEY',
-          message: 'API key is required',
-        },
-      });
-    }
-
-    // Hash the API key for comparison (timing-safe)
-    const hashedKey = createHash('sha256').update(apiKey).digest('hex');
-    const isValid = Array.from(validKeys).some(validKey => {
-      const hashedValidKey = createHash('sha256').update(validKey).digest('hex');
-      return hashedKey === hashedValidKey;
+  if (!apiKey) {
+    return res.status(401).json({
+      error: {
+        code: 'MISSING_API_KEY',
+        message: 'API key is required',
+      },
     });
+  }
 
-    if (!isValid) {
-      return res.status(401).json({
-        error: {
-          code: 'INVALID_API_KEY',
-          message: 'Invalid API key',
-        },
-      });
-    }
+  // Hash the API key for comparison (timing-safe)
+  const hashedKey = createHash('sha256').update(apiKey).digest('hex');
+  const isValid = Array.from(validKeys).some(validKey => {
+    const hashedValidKey = createHash('sha256').update(validKey).digest('hex');
+    return hashedKey === hashedValidKey;
+  });
 
-    next();
-  };
+  if (!isValid) {
+    return res.status(401).json({
+      error: {
+        code: 'INVALID_API_KEY',
+        message: 'Invalid API key',
+      },
+    });
+  }
+
+  next();
 };
 
 /**

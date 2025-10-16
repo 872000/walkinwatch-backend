@@ -1,10 +1,11 @@
 import { Router } from 'express';
 
-import AuthService from '@/services/authService';
 
 import { WalkInController } from '../controllers/walkInController';
 import { authMiddleware } from '../middleware/authMiddleware';
-import { WalkInService } from '../services/walkInService';
+import type { WalkInService } from '../services/walkInService';
+
+import type AuthService from '@/services/authService';
 
 export class WalkInRoutes {
   private router: Router;

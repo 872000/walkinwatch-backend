@@ -1,11 +1,12 @@
-import {
+import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
+import type {
   Request,
   Response,
 } from 'express';
 
-import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
 
-import { WaitTimeService } from '../services/waitTimeService';
+import type { WaitTimeService } from '../services/waitTimeService';
+
 import { BaseController } from './baseController';
 
 export class WaitTimeController extends BaseController {
@@ -19,7 +20,7 @@ export class WaitTimeController extends BaseController {
         return this.sendUnauthorized(res);
       }
 
-      const clinicId = (req.params.clinicId as string) ?? DEFAULT_CLINIC_ID;
+      const clinicId = (req.params.clinicId) ?? DEFAULT_CLINIC_ID;
       const snapshot = await this.waitTimeService.getSnapshot(clinicId);
       return this.sendSuccess(res, snapshot ?? { clinicId, averageMinutes: 0 });
     } catch (error) {

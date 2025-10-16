@@ -1,8 +1,8 @@
 import { Router } from 'express';
 
-import { AnalyticsController } from '../controllers/analyticsController';
+import type { AnalyticsController } from '../controllers/analyticsController';
 import { authMiddleware } from '../middleware/authMiddleware';
-import AuthService from '../services/authService';
+import type AuthService from '../services/authService';
 
 export class AnalyticsRoutes {
   private router: Router;
@@ -56,7 +56,7 @@ export class AnalyticsRoutes {
      */
     this.router.get(
       '/clinics/:clinicId/metrics',
-      this.analyticsController.getClinicMetrics.bind(this.analyticsController)
+      this.analyticsController.getClinicMetrics.bind(this.analyticsController),
     );
 
     /**
@@ -90,7 +90,7 @@ export class AnalyticsRoutes {
      */
     this.router.get(
       '/clinics/:clinicId/daily-metrics',
-      this.analyticsController.getDailyMetrics.bind(this.analyticsController)
+      this.analyticsController.getDailyMetrics.bind(this.analyticsController),
     );
   }
 

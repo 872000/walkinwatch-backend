@@ -1,11 +1,9 @@
-import {
-  UpdateWaitTimeDTO,
+import type {
   UserDTO,
-  WaitTimeSnapshotDTO,
-} from '@walkinwatch/common/types';
+  WaitTimeSnapshotDTO } from '@walkinwatch/common/types';
 
 import { ValidationError } from '../errors/validationError';
-import { WaitTimeRepository } from '../repositories/waitTimeRepository';
+import type { WaitTimeRepository } from '../repositories/waitTimeRepository';
 
 export class WaitTimeService {
   constructor(private waitTimeRepository: WaitTimeRepository) {}

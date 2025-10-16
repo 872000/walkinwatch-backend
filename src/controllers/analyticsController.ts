@@ -1,9 +1,10 @@
-import {
+import type {
   Request,
   Response,
 } from 'express';
 
-import { AnalyticsService } from '../services/analyticsService';
+import type { AnalyticsService } from '../services/analyticsService';
+
 import { BaseController } from './baseController';
 
 export class AnalyticsController extends BaseController {
@@ -23,7 +24,7 @@ export class AnalyticsController extends BaseController {
       const metrics = await this.analyticsService.getClinicMetrics(
         clinicId,
         new Date(startDate as string),
-        new Date(endDate as string)
+        new Date(endDate as string),
       );
 
       return this.sendSuccess(res, metrics);
@@ -48,7 +49,7 @@ export class AnalyticsController extends BaseController {
       const metrics = await this.analyticsService.getClinicMetrics(
         clinicId,
         queryDate,
-        nextDay
+        nextDay,
       );
 
       const dailyMetric = metrics.dailyMetrics[0] || {
@@ -57,10 +58,10 @@ export class AnalyticsController extends BaseController {
         completedAppointments: 0,
         cancelledAppointments: 0,
         averageWaitTime: 0,
-        peakHours: []
+        peakHours: [],
       };
 
-      return this.sendSuccess(res, {dailyMetric});
+      return this.sendSuccess(res, { dailyMetric });
     } catch (error) {
       return this.sendError(res, error as Error);
     }

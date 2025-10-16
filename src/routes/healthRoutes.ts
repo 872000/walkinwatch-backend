@@ -1,6 +1,10 @@
-import { Router, Request, Response } from 'express';
-import { Db } from 'mongodb';
 import os from 'os';
+
+import type { Request, Response } from 'express';
+import { Router } from 'express';
+import type { Db } from 'mongodb';
+
+
 import { logger } from '../utils/logger';
 
 interface HealthCheck {
@@ -151,7 +155,7 @@ export class HealthRoutes {
     };
 
     const statusCode = overallStatus === 'healthy' ? 200 :
-                      overallStatus === 'degraded' ? 200 : 503;
+      overallStatus === 'degraded' ? 200 : 503;
 
     res.status(statusCode).json(health);
   }
@@ -397,27 +401,27 @@ export class HealthRoutes {
     const lines: string[] = [];
 
     // CPU metrics
-    lines.push(`# HELP cpu_usage_ratio The CPU usage ratio`);
-    lines.push(`# TYPE cpu_usage_ratio gauge`);
+    lines.push('# HELP cpu_usage_ratio The CPU usage ratio');
+    lines.push('# TYPE cpu_usage_ratio gauge');
     lines.push(`cpu_usage_ratio ${metrics.cpu.usage}`);
 
     // Memory metrics
-    lines.push(`# HELP memory_usage_bytes Memory usage in bytes`);
-    lines.push(`# TYPE memory_usage_bytes gauge`);
+    lines.push('# HELP memory_usage_bytes Memory usage in bytes');
+    lines.push('# TYPE memory_usage_bytes gauge');
     lines.push(`memory_usage_bytes{type="total"} ${metrics.memory.total}`);
     lines.push(`memory_usage_bytes{type="used"} ${metrics.memory.used}`);
     lines.push(`memory_usage_bytes{type="free"} ${metrics.memory.free}`);
 
     // Process metrics
-    lines.push(`# HELP process_memory_bytes Process memory usage in bytes`);
-    lines.push(`# TYPE process_memory_bytes gauge`);
+    lines.push('# HELP process_memory_bytes Process memory usage in bytes');
+    lines.push('# TYPE process_memory_bytes gauge');
     lines.push(`process_memory_bytes{type="rss"} ${metrics.process.memory.rss}`);
     lines.push(`process_memory_bytes{type="heapTotal"} ${metrics.process.memory.heapTotal}`);
     lines.push(`process_memory_bytes{type="heapUsed"} ${metrics.process.memory.heapUsed}`);
     lines.push(`process_memory_bytes{type="external"} ${metrics.process.memory.external}`);
 
-    lines.push(`# HELP process_uptime_seconds Process uptime in seconds`);
-    lines.push(`# TYPE process_uptime_seconds counter`);
+    lines.push('# HELP process_uptime_seconds Process uptime in seconds');
+    lines.push('# TYPE process_uptime_seconds counter');
     lines.push(`process_uptime_seconds ${metrics.process.uptime}`);
 
     return lines.join('\n');

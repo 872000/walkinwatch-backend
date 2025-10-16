@@ -1,42 +1,77 @@
-import WebSocket from 'ws';
 
-import AuthService from '@/services/authService';
 import { WEBSOCKET_EVENT } from '@walkinwatch/common/constants';
-import {
+import type {
+  ClinicAvailabilitySlot,
+  ClinicDTO,
   UserDTO,
   WebsocketMessage,
 } from '@walkinwatch/common/types';
 import { Logger } from '@walkinwatch/common/utils';
 import { WebSocketServer } from '@walkinwatch/common/websockets';
+import type WebSocket from 'ws';
+
+import type AuthService from '@/services/authService';
+import type { ClinicService } from '@/services/clinicService';
 
 type AddSessionCallback = (ws: WebSocket, userDTO: UserDTO) => void;
 type RemoveSessionCallback = (ws: WebSocket) => void;
 
 type NewConnectionCallback = (ws: WebSocket) => void;
 
-type TimeSlot = {
-  date: string;
-  time: string;
-  isAvailable: boolean;
+type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
+type ClinicListingPayload = {
+  id: string;
+  name: string;
+  waitTime: string;
+  distance: string;
+  timezone: string;
+  coordinate: Coordinates;
+  rating: number;
+  numberOfRatings: number;
+  imageURL: string | null;
+  address: string;
+  isOpen: boolean;
+  services: string[];
+  phoneNumber: string;
+  availableTimeSlots: ClinicAvailabilitySlot[];
+};
+
+type SocketServerConfig = {
+  authService: AuthService;
+  clinicService: ClinicService;
+  port: number;
+  path: string;
+  addSessionCallback: AddSessionCallback;
+  removeSessionCallback: RemoveSessionCallback;
+  newConnectionCallback: NewConnectionCallback;
 };
 
 class SocketServer extends WebSocketServer {
   private authService: AuthService;
+  private clinicService: ClinicService;
 
   private addSessionCallback: AddSessionCallback;
   private removeSessionCallback: RemoveSessionCallback;
   private newConnectionCallback: NewConnectionCallback;
+  private readonly clients: Set<WebSocket> = new Set();
+  private readonly clientLocations: Map<WebSocket, Coordinates | null> = new Map();
 
-  constructor(
-    authService: AuthService,
-    port: number,
-    path: string,
-    addSessionCallback: AddSessionCallback,
-    removeSessionCallback: RemoveSessionCallback,
-    newConnectionCallback: NewConnectionCallback,
-  ) {
+  constructor({
+    authService,
+    clinicService,
+    port,
+    path,
+    addSessionCallback,
+    removeSessionCallback,
+    newConnectionCallback,
+  }: SocketServerConfig) {
     super(port, path);
     this.authService = authService;
+    this.clinicService = clinicService;
     this.addSessionCallback = addSessionCallback;
     this.removeSessionCallback = removeSessionCallback;
     this.newConnectionCallback = newConnectionCallback;
@@ -47,7 +82,8 @@ class SocketServer extends WebSocketServer {
 
   protected onConnection(ws: WebSocket): void {
     super.onConnection(ws);
-    this.logger.info(`Client connected: ${ws}`, [], process.env.NODE_ENV !== 'production' || false);
+    this.logger.info('Client connected', [], process.env.NODE_ENV !== 'production' || false);
+    this.clients.add(ws);
     
     try {
       this.newConnectionCallback(ws);
@@ -59,7 +95,9 @@ class SocketServer extends WebSocketServer {
 
   protected onClose(ws: WebSocket, code: number, reason: Buffer): void {
     super.onClose(ws, code, reason);
-    this.logger.info(`Client disconnected: ${ws}, Code: ${code}, Reason: ${reason.toString()}`, [], process.env.NODE_ENV !== 'production' || false);
+    this.logger.info(`Client disconnected. Code: ${code}, Reason: ${reason.toString()}`, [], process.env.NODE_ENV !== 'production' || false);
+    this.clients.delete(ws);
+    this.clientLocations.delete(ws);
     
     try {
       this.removeSessionCallback(ws);
@@ -69,14 +107,14 @@ class SocketServer extends WebSocketServer {
   }
 
   protected async onMessage(ws: WebSocket, message: string): Promise<void> {
-    this.logger.log(`Received message from the client: ${message}`, ["websocket", "controller", "onMessage"]);
+    this.logger.log(`Received message from the client: ${message}`, ['websocket', 'controller', 'onMessage']);
 
     let parsedData: WebsocketMessage;
 
     try {
       parsedData = JSON.parse(message);
     } catch (error) {
-      this.logger.error(`Failed to parse message: ${error}`, ["websocket", "controller", "onMessage"]);
+      this.logger.error(`Failed to parse message: ${error}`, ['websocket', 'controller', 'onMessage']);
       this.sendError(ws, 'Invalid JSON format');
       return;
     }
@@ -107,199 +145,205 @@ class SocketServer extends WebSocketServer {
       //   }
       //   break;
       case WEBSOCKET_EVENT.CLINICS_GET:
-      try {
-        const { radius, longitude, latitude } = parsedData.data;
-
-        const generateTimeSlots = (date: string) => {
-          if (Math.random() < 0.3) {
-            return [];
-          }
-
-          const slots: TimeSlot[] = [];
-          const times = [
-            '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', 
-            '10:30 AM', '11:00 AM', '11:30 AM', '1:00 PM', '1:30 PM',
-            '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM'
-          ];
-          
-          times.forEach(time => {
-            if (Math.random() > 0.7) {
-              slots.push({
-                date,
-                time,
-                isAvailable: true
-              });
-            }
-          });
-          return slots;
-        };
-
-        const getClinicTimeSlots = () => {
-          const slots = [];
-          for (let i = 0; i < 7; i++) {
-            const date = new Date();
-            date.setDate(date.getDate() + i);
-            slots.push(...generateTimeSlots(date.toISOString()));
-          }
-          return slots;
-        };
-
-        const clinics = [
-          {
-            "id": "1",
-            "name": "Queen's Medical & Pharmacy",
-            "waitTime": "20 min",
-            "distance": "0.5 km",
-            "coordinate": {
-              "latitude": 43.4690,
-              "longitude": -79.7000
-            },
-            "rating": 4.5,
-            "numberOfRatings": 128,
-            "imageURL": "https://lh3.googleusercontent.com/p/AF1QipPv3IZfZYJYWw7fZvXl5IkkBs1kP_DV7v6_wj7h=s680-w680-h510",
-            "address": "123 Queen Street, Oakville, ON L6H 2A1",
-            "isOpen": true,
-            "services": ["Walk-in Clinic", "Pharmacy", "Lab Services", "Vaccinations"],
-            "phoneNumber": "(905) 555-0123",
-            "availableTimeSlots": getClinicTimeSlots()
-          },
-          {
-            "id": "2",
-            "name": "Oakville Trafalgar Memorial Hospital",
-            "waitTime": "45 min",
-            "distance": "2.0 km",
-            "coordinate": {
-              "latitude": 43.4670,
-              "longitude": -79.6900
-            },
-            "rating": 4.2,
-            "numberOfRatings": 356,
-            "imageURL": "https://images.unsplash.com/photo-1587351021759-3e566b6af7cc?w=800",
-            "address": "3001 Hospital Gate, Oakville, ON L6M 0L8",
-            "isOpen": true,
-            "services": ["Emergency", "Urgent Care", "Diagnostics", "Surgery"],
-            "phoneNumber": "(905) 555-0456",
-            "availableTimeSlots": getClinicTimeSlots()
-          },
-          {
-            "id": "3",
-            "name": "Trafalgar Medical Clinic",
-            "waitTime": "1 hour 15 min",
-            "distance": "3.5 km",
-            "coordinate": {
-              "latitude": 43.4700,
-              "longitude": -79.6800
-            },
-            "rating": 4.0,
-            "numberOfRatings": 89,
-            "imageURL": "https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=800",
-            "address": "1235 Trafalgar Road, Oakville, ON L6H 3P1",
-            "isOpen": true,
-            "services": ["Family Practice", "Walk-in Clinic", "Pediatrics"],
-            "phoneNumber": "(905) 555-0789",
-            "availableTimeSlots": getClinicTimeSlots()
-          },
-          {
-            "id": "4",
-            "name": "Oakville Walk-In Clinic",
-            "waitTime": "30 min",
-            "distance": "4.0 km",
-            "coordinate": {
-              "latitude": 43.4650,
-              "longitude": -79.7100
-            },
-            "rating": 3.8,
-            "numberOfRatings": 167,
-            "imageURL": "https://images.unsplash.com/photo-1516549655169-df83a0774514?w=800",
-            "address": "789 Kerr Street, Oakville, ON L6K 3C6",
-            "isOpen": true,
-            "services": ["Walk-in Clinic", "Minor Procedures", "Vaccinations"],
-            "phoneNumber": "(905) 555-0321",
-            "availableTimeSlots": getClinicTimeSlots()
-          },
-          {
-            "id": "5",
-            "name": "Burlington Medical Centre",
-            "waitTime": "25 min",
-            "distance": "12.0 km",
-            "coordinate": {
-              "latitude": 43.3800,
-              "longitude": -79.7650
-            },
-            "rating": 4.3,
-            "numberOfRatings": 234,
-            "imageURL": "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=800",
-            "address": "456 Guelph Line, Burlington, ON L7R 3M4",
-            "isOpen": true,
-            "services": ["Walk-in Clinic", "Family Practice", "Lab Services", "X-Ray"],
-            "phoneNumber": "(905) 555-9876",
-            "availableTimeSlots": getClinicTimeSlots()
-          },
-          {
-            "id": "6",
-            "name": "Mississauga Urgent Care",
-            "waitTime": "35 min",
-            "distance": "15.0 km",
-            "coordinate": {
-              "latitude": 43.5900,
-              "longitude": -79.6500
-            },
-            "rating": 4.1,
-            "numberOfRatings": 412,
-            "imageURL": "https://images.unsplash.com/photo-1519494080410-f9aa76cb4283?w=800",
-            "address": "2345 Hurontario Street, Mississauga, ON L5B 2E6",
-            "isOpen": true,
-            "services": ["Urgent Care", "X-Ray", "Lab Services", "Minor Surgery"],
-            "phoneNumber": "(905) 555-6543",
-            "availableTimeSlots": getClinicTimeSlots()
-          },
-          {
-            "id": "7",
-            "name": "Hamilton Health Clinic",
-            "waitTime": "50 min",
-            "distance": "25.0 km",
-            "coordinate": {
-              "latitude": 43.2500,
-              "longitude": -79.8700
-            },
-            "rating": 3.9,
-            "numberOfRatings": 178,
-            "imageURL": "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800",
-            "address": "567 Main Street West, Hamilton, ON L8P 1K6",
-            "isOpen": true,
-            "services": ["Walk-in Clinic", "Family Practice", "Pediatrics", "Mental Health"],
-            "phoneNumber": "(905) 555-8765",
-            "availableTimeSlots": getClinicTimeSlots()
-          }
-        ];
-
-        const response = {
-          event: WEBSOCKET_EVENT.CLINICS_UPDATE,
-          data: {
-            result: {
-              success: true,
-              clinics
-            }
-          }
-        };
-
-        this.sendToClient(ws, JSON.stringify(response));
-      } catch (error) {
-        this.logger.error(`Error handling get_clinics: ${error}`, ["websocket", "controller", "onMessage"]);
-        this.sendError(ws, 'Failed to fetch clinics');
-      }
-      break;
+        try {
+          const requesterLocation = this.extractLocation(parsedData.data);
+          await this.emitClinicsUpdate(ws, requesterLocation);
+          this.clientLocations.set(ws, requesterLocation ?? null);
+        } catch (error) {
+          this.logger.error(`Error handling get_clinics: ${error}`, ['websocket', 'controller', 'onMessage']);
+          this.sendError(ws, 'Failed to fetch clinics');
+        }
+        break;
       default:
-        this.logger.error(`Unknown event: ${parsedData.event}`, ["websocket", "controller", "onMessage"]);
+        this.logger.error(`Unknown event: ${parsedData.event}`, ['websocket', 'controller', 'onMessage']);
         this.sendError(ws, 'Unknown event type');
         break;
     }
   }
   
+  private extractLocation(data: unknown): Coordinates | null {
+    if (!data || typeof data !== 'object') {
+      return null;
+    }
+
+    const payload = data as Record<string, unknown>;
+    const latitude = this.toNumber(payload.latitude);
+    const longitude = this.toNumber(payload.longitude);
+
+    if (latitude === null || longitude === null) {
+      return null;
+    }
+
+    return { latitude, longitude };
+  }
+
+  private toNumber(value: unknown): number | null {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const parsed = Number.parseFloat(value);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+    return null;
+  }
+
+  private buildClinicPayload(
+    clinic: ClinicDTO,
+    requesterLocation: Coordinates | null,
+  ): ClinicListingPayload | null {
+    const clinicLocation = clinic.metadata?.location;
+
+    if (
+      !clinicLocation ||
+      typeof clinicLocation.latitude !== 'number' ||
+      typeof clinicLocation.longitude !== 'number'
+    ) {
+      this.logger.warn(
+        `Clinic ${clinic.id} missing location metadata`,
+        ['websocket', 'controller', 'clinics_get'],
+        process.env.NODE_ENV !== 'production' || false,
+      );
+      return null;
+    }
+
+    const waitTime = this.formatWaitTime(clinic.metadata?.waitTimeMinutes);
+    const distance = this.formatDistance(requesterLocation, clinic);
+    const services = this.sanitizeServices(clinic.metadata?.services);
+    const availableTimeSlots = this.normalizeTimeSlots(clinic.metadata?.availableTimeSlots);
+    const timezone = typeof clinic.timezone === 'string' && clinic.timezone.trim().length > 0
+      ? clinic.timezone
+      : 'UTC';
+
+    return {
+      id: clinic.id,
+      name: clinic.name,
+      waitTime,
+      distance,
+      timezone,
+      coordinate: {
+        latitude: clinicLocation.latitude,
+        longitude: clinicLocation.longitude,
+      },
+      rating: typeof clinic.metadata?.rating === 'number' ? clinic.metadata.rating : 0,
+      numberOfRatings: typeof clinic.metadata?.numberOfRatings === 'number'
+        ? clinic.metadata.numberOfRatings
+        : 0,
+      imageURL: clinic.metadata?.imageUrl ?? null,
+      address: this.formatAddress(clinic),
+      isOpen: clinic.metadata?.isOpen ?? true,
+      services,
+      phoneNumber: clinic.phoneNumber ?? 'Phone not available',
+      availableTimeSlots,
+    };
+  }
+
+  private formatAddress(clinic: ClinicDTO): string {
+    const segments: string[] = [];
+    const pushSegment = (value?: string | null): void => {
+      if (value && value.trim().length > 0) {
+        segments.push(value.trim());
+      }
+    };
+
+    pushSegment(clinic.addressLine1);
+    pushSegment(clinic.addressLine2);
+
+    const cityProvince = [clinic.city, clinic.province]
+      .map(value => (typeof value === 'string' ? value.trim() : ''))
+      .filter(value => value.length > 0)
+      .join(', ');
+    if (cityProvince) {
+      segments.push(cityProvince);
+    }
+
+    const postalCountry = [clinic.postalCode, clinic.country]
+      .map(value => (typeof value === 'string' ? value.trim() : ''))
+      .filter(value => value.length > 0)
+      .join(' ');
+    if (postalCountry) {
+      segments.push(postalCountry);
+    }
+
+    return segments.length > 0 ? segments.join(', ') : 'Address not available';
+  }
+
+  private sanitizeServices(services?: string[] | null): string[] {
+    if (!Array.isArray(services)) {
+      return [];
+    }
+
+    return services
+      .map(service => (typeof service === 'string' ? service.trim() : ''))
+      .filter(service => service.length > 0);
+  }
+
+  private normalizeTimeSlots(
+    slots?: ClinicAvailabilitySlot[] | null,
+  ): ClinicAvailabilitySlot[] {
+    if (!Array.isArray(slots)) {
+      return [];
+    }
+
+    return slots
+      .filter(slot => slot && typeof slot.date === 'string' && typeof slot.time === 'string')
+      .map(slot => ({
+        date: slot.date,
+        time: slot.time,
+        isAvailable: slot.isAvailable !== false,
+      }));
+  }
+
+  private formatWaitTime(minutes?: number | null): string {
+    if (typeof minutes !== 'number' || Number.isNaN(minutes)) {
+      return 'N/A';
+    }
+
+    const normalized = Math.max(0, Math.round(minutes));
+    return `${normalized} min`;
+  }
+
+  private formatDistance(requesterLocation: Coordinates | null, clinic: ClinicDTO): string {
+    const clinicLocation = clinic.metadata?.location;
+    if (!requesterLocation || !clinicLocation) {
+      return '--';
+    }
+
+    const distanceKm = this.calculateDistanceKm(requesterLocation, clinicLocation);
+    if (!Number.isFinite(distanceKm)) {
+      return '--';
+    }
+
+    if (distanceKm < 1) {
+      return `${Math.round(distanceKm * 1000)} m`;
+    }
+
+    return `${distanceKm < 10 ? distanceKm.toFixed(1) : distanceKm.toFixed(0)} km`;
+  }
+
+  private calculateDistanceKm(from: Coordinates, to: Coordinates): number {
+    const earthRadiusKm = 6371;
+    const dLat = this.degToRad(to.latitude - from.latitude);
+    const dLon = this.degToRad(to.longitude - from.longitude);
+    const lat1Rad = this.degToRad(from.latitude);
+    const lat2Rad = this.degToRad(to.latitude);
+
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(lat1Rad) * Math.cos(lat2Rad);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  private degToRad(value: number): number {
+    return value * (Math.PI / 180);
+  }
+
   private async handleAuthToken(ws: WebSocket, token: string): Promise<UserDTO | null> {
     const userDTO = await this.authService.authenticateWithToken(token);
     if (!userDTO) {
-      this.logger.error('Invalid token', ["websocket", "controller", "onMessage"]);
+      this.logger.error('Invalid token', ['websocket', 'controller', 'onMessage']);
       const message = { event: WEBSOCKET_EVENT.AUTH, data: { result: { success: false, error: 'Invalid token' } } };
       this.sendToClient(ws, JSON.stringify(message));
       return null;
@@ -314,9 +358,65 @@ class SocketServer extends WebSocketServer {
     this.sendToClient(ws, message);
   }
 
+  public async broadcastClinicAvailability(changedClinicId?: string): Promise<void> {
+    const clients = Array.from(this.clients);
+    await Promise.all(clients.map(async (client) => {
+      if (!this.clientLocations.has(client)) {
+        return;
+      }
+
+      const location = this.clientLocations.get(client) ?? null;
+
+      try {
+        await this.emitClinicsUpdate(client, location, changedClinicId);
+      } catch (error) {
+        this.logger.error(
+          `Failed to broadcast clinic availability: ${error}`,
+          ['websocket', 'broadcast', 'clinics_update'],
+        );
+      }
+    }));
+  }
+
   private sendError(ws: WebSocket, errorMessage: string): void {
     const errorResponse = JSON.stringify({ event: WEBSOCKET_EVENT.ERROR, data: { result: { success: false, error: errorMessage } } });
     this.sendToClient(ws, errorResponse);
+  }
+
+  private async emitClinicsUpdate(
+    ws: WebSocket,
+    requesterLocation: Coordinates | null,
+    changedClinicId?: string,
+  ): Promise<void> {
+    const clinics = await this.clinicService.listActiveClinics();
+    const payload = clinics
+      .map((clinic) => this.buildClinicPayload(clinic, requesterLocation))
+      .filter((clinic): clinic is ClinicListingPayload => clinic !== null);
+
+    const response = {
+      event: WEBSOCKET_EVENT.CLINICS_UPDATE,
+      data: {
+        result: {
+          success: true,
+          clinics: payload,
+        },
+      },
+    };
+
+    this.logger.info(
+      `Returning ${payload.length} clinics to client`,
+      ['websocket', 'controller', 'clinics_get'],
+      process.env.NODE_ENV !== 'production' || false,
+    );
+    if (changedClinicId) {
+      this.logger.debug(
+        `Availability update triggered by clinic ${changedClinicId}`,
+        ['websocket', 'controller', 'clinics_get'],
+        process.env.NODE_ENV !== 'production' || false,
+      );
+    }
+
+    this.sendToClient(ws, JSON.stringify(response));
   }
 }
 

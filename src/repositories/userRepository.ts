@@ -1,12 +1,12 @@
-import {
+import type { UserDTO } from '@walkinwatch/common/types';
+import type {
   Collection,
   Db,
   Document,
+  WithId } from 'mongodb';
+import {
   ObjectId,
-  WithId,
 } from 'mongodb';
-
-import { UserDTO } from '@walkinwatch/common/types';
 
 import { DuplicateEmailError } from '../errors/duplicateEmailError';
 
@@ -27,13 +27,13 @@ export class UserRepository {
       token: user.token,
       passwordHash: user.passwordHash,
       lastLogin: user.lastLogin,
-      expiresAt: user.expiresAt
+      expiresAt: user.expiresAt,
     };
   }
 
   public async findAll(): Promise<UserDTO[]> {
     const users = await this.collection.find().toArray();
-    return users.map(this.mapUser);
+    return users.map(user => this.mapUser(user));
   }
 
   public async findById(id: string): Promise<UserDTO | null> {
@@ -50,7 +50,7 @@ export class UserRepository {
     const result = await this.collection.insertOne(userData);
     return this.mapUser({
       _id: result.insertedId,
-      ...userData
+      ...userData,
     });
   }
 
@@ -65,7 +65,7 @@ export class UserRepository {
     const result = await this.collection.findOneAndUpdate(
       { _id: new ObjectId(id) },
       { $set: userDto },
-      { returnDocument: 'after' }
+      { returnDocument: 'after' },
     );
     return result ? this.mapUser(result) : null;
   }

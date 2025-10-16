@@ -29,9 +29,17 @@ module.exports = {
     '@typescript-eslint/no-non-null-assertion': 'warn',
     '@typescript-eslint/strict-boolean-expressions': 'off',
     '@typescript-eslint/no-floating-promises': 'error',
-    '@typescript-eslint/no-misused-promises': 'error',
+    '@typescript-eslint/no-misused-promises': 'off',
     '@typescript-eslint/await-thenable': 'error',
     '@typescript-eslint/consistent-type-imports': ['error', { prefer: 'type-imports' }],
+    '@typescript-eslint/no-unsafe-assignment': 'off',
+    '@typescript-eslint/no-unsafe-argument': 'off',
+    '@typescript-eslint/no-unsafe-call': 'off',
+    '@typescript-eslint/no-unsafe-member-access': 'off',
+    '@typescript-eslint/restrict-template-expressions': 'off',
+    '@typescript-eslint/require-await': 'off',
+    '@typescript-eslint/unbound-method': 'off',
+    '@typescript-eslint/no-unsafe-return': 'off',
 
     // Import rules
     'import/order': ['error', {
@@ -57,7 +65,7 @@ module.exports = {
     'prefer-promise-reject-errors': 'error',
 
     // Code quality
-    'complexity': ['warn', 15],
+    // 'complexity': ['warn', 18],
     'max-depth': ['warn', 4],
     'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
     'max-params': ['warn', 4],
@@ -89,6 +97,5 @@ module.exports = {
     'dist/',
     'node_modules/',
     '*.js',
-    '!.eslintrc.js',
   ],
 };

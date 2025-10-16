@@ -1,14 +1,15 @@
 import axios from 'axios';
 import type { AxiosResponse } from 'axios';
 
-import { envConfig } from '@/config/env';
-import { resolveProfile } from '@/config/prompts';
 import type {
   LLMChunk,
   LLMProvider,
   LLMRequest,
   LLMResponse,
 } from '../types';
+
+import { envConfig } from '@/config/env';
+import { resolveProfile } from '@/config/prompts';
 
 export class LocalOllamaProvider implements LLMProvider {
   public readonly name = 'local' as const;
@@ -73,7 +74,7 @@ export class LocalOllamaProvider implements LLMProvider {
     const content = data?.message?.content ?? data?.content ?? '';
 
     return {
-      content: content,
+      content,
       finishReason: data?.done ? 'stop' : undefined,
       usage: {
         provider: this.name,

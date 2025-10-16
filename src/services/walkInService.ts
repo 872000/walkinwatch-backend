@@ -1,15 +1,13 @@
-import {
+import type {
   CreateWalkInDTO,
   UpdateWalkInDTO,
   UserDTO,
   WalkInPriority,
-  WalkInStatus,
-  WalkInTicketDTO,
-} from '@walkinwatch/common/types';
+  WalkInTicketDTO } from '@walkinwatch/common/types';
 
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
-import { WalkInRepository } from '../repositories/walkInRepository';
+import type { WalkInRepository } from '../repositories/walkInRepository';
 
 const MANAGE_ROLES = ['ADMIN', 'STAFF'];
 

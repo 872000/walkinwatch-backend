@@ -1,14 +1,15 @@
 import axios from 'axios';
 import type { AxiosResponse } from 'axios';
 
-import { envConfig } from '@/config/env';
-import { resolveProfile } from '@/config/prompts';
 import type {
   LLMChunk,
   LLMProvider,
   LLMRequest,
   LLMResponse,
 } from '../types';
+
+import { envConfig } from '@/config/env';
+import { resolveProfile } from '@/config/prompts';
 
 export class OpenAIProvider implements LLMProvider {
   public readonly name = 'openai' as const;

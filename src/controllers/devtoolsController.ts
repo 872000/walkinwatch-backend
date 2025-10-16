@@ -1,19 +1,20 @@
-import {
+import type { UserDTO } from '@walkinwatch/common/types';
+import type {
   Request,
   Response,
 } from 'express';
 import Joi from 'joi';
+
+import { BaseController } from './baseController';
 
 import {
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
 } from '@/config/authConfig';
 import { devtoolsConfig } from '@/config/env';
-import { UserRepository } from '@/repositories/userRepository';
-import AuthService from '@/services/authService';
-import { BaseController } from './baseController';
 import { ValidationError } from '@/errors/validationError';
-import { UserDTO } from '@walkinwatch/common/types';
+import type { UserRepository } from '@/repositories/userRepository';
+import type AuthService from '@/services/authService';
 
 const sessionPayloadSchema = Joi.object({
   email: Joi.string().email(),
