@@ -9,6 +9,7 @@ import type { AppointmentRepository } from '../repositories/appointmentRepositor
 import { logWarn } from '../utils/logger';
 
 import type { ClinicService } from './clinicService';
+import type { AppointmentConfirmationPayload } from './notifications/emailService';
 
 const MANAGE_ROLES = ['ADMIN', 'STAFF'];
 const DUPLICATE_APPOINTMENT_MESSAGE = 'You already have an active appointment at this time.';
@@ -18,12 +19,17 @@ export interface ClinicAvailabilityPublisher {
   notifyClinicAvailabilityChanged(clinicId: string): Promise<void>;
 }
 
+export interface AppointmentConfirmationNotifier {
+  sendAppointmentConfirmation(payload: AppointmentConfirmationPayload): Promise<void>;
+}
+
 export class AppointmentService {
   constructor(
     private appointmentRepository: AppointmentRepository,
     private clinicService: ClinicService,
     private clinicAvailabilityPublisher?: ClinicAvailabilityPublisher,
     maxDaysInAdvance?: number,
+    private appointmentConfirmationNotifier?: AppointmentConfirmationNotifier,
   ) {
     const normalized = typeof maxDaysInAdvance === 'number' && Number.isFinite(maxDaysInAdvance)
       ? Math.max(0, Math.floor(maxDaysInAdvance))
@@ -100,6 +106,7 @@ export class AppointmentService {
     }
 
     await this.clinicService.ensureClinicExists(clinicId);
+    const clinicDetails = await this.clinicService.getClinic(clinicId).catch(() => null);
 
     const parsedStartTime = this.parseStartTime(data.startTime);
     this.ensureFuture(parsedStartTime);
@@ -155,6 +162,8 @@ export class AppointmentService {
     };
 
     this.publishAvailabilityChange(clinicId);
+
+    void this.sendAppointmentConfirmation(normalizedAppointment, clinicDetails, user, data);
 
     return normalizedAppointment;
   }
@@ -364,5 +373,70 @@ export class AppointmentService {
           error: error instanceof Error ? error.message : error,
         });
       });
+  }
+
+  private async sendAppointmentConfirmation(
+    appointment: AppointmentDTO,
+    clinic: Awaited<ReturnType<ClinicService['getClinic']>> | null,
+    user: UserDTO,
+    request: CreateAppointmentDTO,
+  ): Promise<void> {
+    if (!this.appointmentConfirmationNotifier) {
+      return;
+    }
+
+    const recipient = this.resolveRecipient(user, request);
+    if (!recipient) {
+      return;
+    }
+
+    try {
+      await this.appointmentConfirmationNotifier.sendAppointmentConfirmation({
+        appointment,
+        clinic: clinic ?? undefined,
+        recipientEmail: recipient.email,
+        recipientName: recipient.name,
+        timezone: clinic?.timezone ?? 'UTC',
+      });
+    } catch (error) {
+      logWarn('Failed to dispatch appointment confirmation notification', {
+        appointmentId: appointment.id,
+        clinicId: appointment.clinicId,
+        error: error instanceof Error ? error.message : error,
+      });
+    }
+  }
+
+  private resolveRecipient(
+    user: UserDTO,
+    request: CreateAppointmentDTO,
+  ): { email: string; name?: string | null } | null {
+    const contactEmail = this.extractEmail(request.contactInfo);
+    if (contactEmail) {
+      return {
+        email: contactEmail,
+        name: user.name,
+      };
+    }
+
+    const userEmail = this.extractEmail(user.email);
+    if (userEmail) {
+      return {
+        email: userEmail,
+        name: user.name,
+      };
+    }
+
+    return null;
+  }
+
+  private extractEmail(candidate?: string | null): string | null {
+    const value = candidate?.trim();
+    if (!value) {
+      return null;
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailPattern.test(value) ? value : null;
   }
 }

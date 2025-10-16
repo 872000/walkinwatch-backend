@@ -2,8 +2,8 @@ import type { CreateAppointmentDTO } from '@walkinwatch/common/types';
 
 import { ValidationError } from '../../errors/validationError';
 import type { AppointmentRepository } from '../../repositories/appointmentRepository';
-import { createTestAppointment, createTestUser } from '../../test/helpers';
-import { AppointmentService, type ClinicAvailabilityPublisher } from '../appointmentService';
+import { createTestAppointment, createTestClinic, createTestUser } from '../../test/helpers';
+import { AppointmentService, type AppointmentConfirmationNotifier, type ClinicAvailabilityPublisher } from '../appointmentService';
 import type { ClinicService } from '../clinicService';
 
 
@@ -11,8 +11,9 @@ const futureISO = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
 describe('AppointmentService', () => {
   let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners' | 'hasActiveAppointment'>>;
-  let clinicService: jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;
+  let clinicService: jest.Mocked<Pick<ClinicService, 'ensureClinicExists' | 'getClinic'>>;
   let clinicAvailabilityPublisher: jest.Mocked<ClinicAvailabilityPublisher>;
+  let appointmentConfirmationNotifier: jest.Mocked<AppointmentConfirmationNotifier>;
   let service: AppointmentService;
 
   beforeEach(() => {
@@ -27,15 +28,20 @@ describe('AppointmentService', () => {
     } as unknown as jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners' | 'hasActiveAppointment'>>;
     clinicService = {
       ensureClinicExists: jest.fn().mockResolvedValue(undefined),
-    } as unknown as jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;
+      getClinic: jest.fn().mockResolvedValue(createTestClinic()),
+    } as unknown as jest.Mocked<Pick<ClinicService, 'ensureClinicExists' | 'getClinic'>>;
     clinicAvailabilityPublisher = {
       notifyClinicAvailabilityChanged: jest.fn().mockResolvedValue(undefined),
+    };
+    appointmentConfirmationNotifier = {
+      sendAppointmentConfirmation: jest.fn().mockResolvedValue(undefined),
     };
     service = new AppointmentService(
       repository as unknown as AppointmentRepository,
       clinicService as unknown as ClinicService,
       clinicAvailabilityPublisher,
       30,
+      appointmentConfirmationNotifier,
     );
   });
 
@@ -118,6 +124,7 @@ describe('AppointmentService', () => {
     expect(appointment.durationMinutes).toBe(30);
     expect(appointment.patientName).toBe(user.name);
     expect(clinicService.ensureClinicExists).toHaveBeenCalledWith(payload.clinicId);
+    expect(clinicService.getClinic).toHaveBeenCalledWith(payload.clinicId);
     expect(repository.hasActiveAppointment).toHaveBeenCalledWith(payload.clinicId, expect.any(Date));
     expect(clinicAvailabilityPublisher.notifyClinicAvailabilityChanged).toHaveBeenCalledWith(payload.clinicId);
   });
@@ -179,6 +186,86 @@ describe('AppointmentService', () => {
 
     await expect(service.createAppointment(payload, user)).rejects.toThrow('Start time cannot be more than 30 days in advance.');
     expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('sends confirmation emails to the contact email when provided', async () => {
+    const user = createTestUser({ email: 'staff@walkinwatch.test', name: 'Clinic Staff' });
+    const contactEmail = 'patient.contact@example.com';
+    const payload: CreateAppointmentDTO = {
+      clinicId: 'clinic-10',
+      startTime: futureISO(),
+      contactInfo: contactEmail,
+    };
+
+    repository.create.mockResolvedValue(
+      createTestAppointment({
+        clinicId: payload.clinicId,
+        createdBy: user.id,
+        patientId: user.id,
+        startTime: new Date(payload.startTime),
+        contactInfo: contactEmail,
+      }),
+    );
+
+    await service.createAppointment(payload, user);
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(appointmentConfirmationNotifier.sendAppointmentConfirmation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientEmail: contactEmail,
+        recipientName: user.name,
+      }),
+    );
+  });
+
+  it('falls back to the authenticated user email when contact email is missing', async () => {
+    const user = createTestUser({ email: 'member@example.com', name: 'Member User' });
+    const payload: CreateAppointmentDTO = {
+      clinicId: 'clinic-11',
+      startTime: futureISO(),
+      contactInfo: '555-444-3333',
+    };
+
+    repository.create.mockResolvedValue(
+      createTestAppointment({
+        clinicId: payload.clinicId,
+        createdBy: user.id,
+        patientId: user.id,
+        startTime: new Date(payload.startTime),
+      }),
+    );
+
+    await service.createAppointment(payload, user);
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(appointmentConfirmationNotifier.sendAppointmentConfirmation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientEmail: user.email,
+      }),
+    );
+  });
+
+  it('skips confirmation when no email is available', async () => {
+    const user = createTestUser({ email: '' });
+    const payload: CreateAppointmentDTO = {
+      clinicId: 'clinic-12',
+      startTime: futureISO(),
+      contactInfo: 'N/A',
+    };
+
+    repository.create.mockResolvedValue(
+      createTestAppointment({
+        clinicId: payload.clinicId,
+        createdBy: user.id,
+        patientId: user.id,
+        startTime: new Date(payload.startTime),
+      }),
+    );
+
+    await service.createAppointment(payload, user);
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(appointmentConfirmationNotifier.sendAppointmentConfirmation).not.toHaveBeenCalled();
   });
 
   describe('getClinicAppointments', () => {

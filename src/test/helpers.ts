@@ -1,4 +1,4 @@
-import type { UserDTO, AppointmentDTO } from '@walkinwatch/common/types';
+import type { AppointmentDTO, ClinicDTO, UserDTO } from '@walkinwatch/common/types';
 import type { Db } from 'mongodb';
 import { MongoClient } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -83,6 +83,27 @@ export function createTestAppointment(overrides?: Partial<AppointmentDTO>): Appo
     updatedAt: now,
     ...overrides,
   } as AppointmentDTO;
+}
+
+export function createTestClinic(overrides?: Partial<ClinicDTO>): ClinicDTO {
+  return {
+    id: 'clinic-1',
+    code: 'clinic-1',
+    name: 'Downtown Clinic',
+    timezone: 'America/Toronto',
+    phoneNumber: '555-555-0100',
+    addressLine1: '123 Main Street',
+    addressLine2: null,
+    city: 'Toronto',
+    province: 'ON',
+    postalCode: 'M5J 2N8',
+    country: 'Canada',
+    isActive: true,
+    metadata: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
 }
 
 /**
