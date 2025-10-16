@@ -70,7 +70,11 @@ class App {
     this.clinicRepository = new ClinicRepository(this.db);
     this.walkInRepository = new WalkInRepository(this.db);
     this.waitTimeRepository = new WaitTimeRepository(this.db);
-    this.clinicService = new ClinicService(this.clinicRepository, this.appointmentRepository);
+    this.clinicService = new ClinicService(
+      this.clinicRepository,
+      this.appointmentRepository,
+      envConfig.appointments.maxDaysInAdvance,
+    );
     this.walkInService = new WalkInService(this.walkInRepository);
     this.waitTimeService = new WaitTimeService(this.waitTimeRepository);
     this.analyticsService = new AnalyticsService(this.appointmentRepository);
@@ -81,6 +85,7 @@ class App {
       this.appointmentRepository,
       this.clinicService,
       this.websocketManager,
+      envConfig.appointments.maxDaysInAdvance,
     );
 
     this.initializeRoutes();

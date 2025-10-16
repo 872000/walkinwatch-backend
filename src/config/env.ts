@@ -51,6 +51,8 @@ const envSchema = Joi.object({
   DEVTOOLS_DEFAULT_USER_ROLES: Joi.string().empty('').default('ADMIN'),
   DEVTOOLS_DEFAULT_USER_PASSWORD: Joi.string().empty('').default('devtools-pass'),
   DEVTOOLS_DEFAULT_USER_IS_ADMIN: Joi.boolean().truthy('true').truthy('1').falsy('false').falsy('0').empty('').default(true),
+  APPOINTMENT_MAX_DAYS_IN_ADVANCE: Joi.number().integer().min(0).default(30),
+  APPOINTMENT_QUICK_SELECT_DAYS: Joi.number().integer().min(1).default(7),
 })
   .unknown()
   .required();
@@ -85,6 +87,8 @@ type EnvVars = {
   DEVTOOLS_DEFAULT_USER_ROLES: string;
   DEVTOOLS_DEFAULT_USER_PASSWORD: string;
   DEVTOOLS_DEFAULT_USER_IS_ADMIN: boolean;
+  APPOINTMENT_MAX_DAYS_IN_ADVANCE: number;
+  APPOINTMENT_QUICK_SELECT_DAYS: number;
 };
 
 const validationResult = envSchema.validate(process.env, {
@@ -149,6 +153,10 @@ export const envConfig: EnvConfig = {
       baseUrl: envVars.LLM_LOCAL_BASE_URL,
       model: envVars.LLM_LOCAL_MODEL,
     },
+  },
+  appointments: {
+    maxDaysInAdvance: envVars.APPOINTMENT_MAX_DAYS_IN_ADVANCE,
+    quickSelectDays: envVars.APPOINTMENT_QUICK_SELECT_DAYS,
   },
 };
 

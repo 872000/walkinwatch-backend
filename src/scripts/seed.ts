@@ -6,7 +6,7 @@
 
 import { resolve } from 'path';
 
-import { DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
+import { DEFAULT_CLINIC_BOOKING_HORIZON_DAYS, DEFAULT_CLINIC_ID } from '@walkinwatch/common/constants';
 import type {
   ClinicAvailabilitySlot,
   ClinicDTO,
@@ -74,6 +74,23 @@ const formatLabel = (hour: number, minute: number): string => {
   const minuteLabel = minute.toString().padStart(2, '0');
   return `${normalizedHour}:${minuteLabel} ${period}`;
 };
+
+const parseInteger = (value: string | undefined | null): number | null => {
+  if (!value) {
+    return null;
+  }
+  const parsed = Number.parseInt(value, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+const resolvedMaxDays = Math.max(
+  1,
+  parseInteger(process.env.APPOINTMENT_MAX_DAYS_IN_ADVANCE) ?? DEFAULT_CLINIC_BOOKING_HORIZON_DAYS,
+);
+const CLINIC_AVAILABILITY_DAYS = Math.max(
+  1,
+  parseInteger(process.env.SEED_CLINIC_DAYS) ?? resolvedMaxDays,
+);
 
 const createSlotTemplates = (startHour: number, endHour: number): SlotDefinition[] => {
   const templates: SlotDefinition[] = [];
@@ -185,14 +202,19 @@ const BUSY_SLOT_PATTERNS: number[][] = [
   [0, 4, 8, 12, 17, 21],
 ];
 
-const generateClinicTimeSlots = (seedOffset: number, timeZone: string): ClinicAvailabilitySlot[] => {
+const generateClinicTimeSlots = (
+  seedOffset: number,
+  timeZone: string,
+  totalDays: number = CLINIC_AVAILABILITY_DAYS,
+): ClinicAvailabilitySlot[] => {
   const start = new Date();
   start.setUTCHours(12, 0, 0, 0);
 
   const slots: ClinicAvailabilitySlot[] = [];
   const totalSlots = SLOT_TEMPLATES.length;
+  const daysToGenerate = Math.max(1, totalDays);
 
-  for (let day = 0; day < 7; day += 1) {
+  for (let day = 0; day < daysToGenerate; day += 1) {
     const busyPattern = BUSY_SLOT_PATTERNS[(seedOffset + day) % BUSY_SLOT_PATTERNS.length];
     // Nudge the busy slot pattern per clinic and day so each clinic feels unique but repeatable.
     const patternShift = (seedOffset * 3 + day * 2) % totalSlots;
