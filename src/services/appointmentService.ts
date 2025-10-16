@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_BOOKING_HORIZON_DAYS } from '@walkinwatch/common/constants';
 import type { AppointmentDTO, AppointmentStatus, CreateAppointmentDTO, UpdateAppointmentDTO, UserDTO } from '@walkinwatch/common/types';
 import { MongoServerError } from 'mongodb';
 
@@ -22,7 +23,16 @@ export class AppointmentService {
     private appointmentRepository: AppointmentRepository,
     private clinicService: ClinicService,
     private clinicAvailabilityPublisher?: ClinicAvailabilityPublisher,
-  ) {}
+    maxDaysInAdvance?: number,
+  ) {
+    const normalized = typeof maxDaysInAdvance === 'number' && Number.isFinite(maxDaysInAdvance)
+      ? Math.max(0, Math.floor(maxDaysInAdvance))
+      : DEFAULT_CLINIC_BOOKING_HORIZON_DAYS;
+
+    this.maxDaysInAdvance = normalized;
+  }
+
+  private readonly maxDaysInAdvance: number;
 
   private hasManageRole(user: UserDTO): boolean {
     return user.roles?.some((role) => MANAGE_ROLES.includes(role.toUpperCase())) ?? false;
@@ -40,6 +50,15 @@ export class AppointmentService {
     const parsed = this.parseStartTime(startTime);
     if (parsed.getTime() < Date.now() - 5 * 60 * 1000) {
       throw new ValidationError('Start time must be in the future (with five-minute grace).');
+    }
+  }
+
+  private ensureWithinHorizon(startTime: string | Date) {
+    const parsed = this.parseStartTime(startTime);
+    const horizonWindowMs = (this.maxDaysInAdvance * 24 * 60 * 60 * 1000) + (24 * 60 * 60 * 1000);
+    const latestAllowed = Date.now() + horizonWindowMs;
+    if (parsed.getTime() > latestAllowed) {
+      throw new ValidationError(`Start time cannot be more than ${this.maxDaysInAdvance} day${this.maxDaysInAdvance === 1 ? '' : 's'} in advance.`);
     }
   }
 
@@ -84,6 +103,7 @@ export class AppointmentService {
 
     const parsedStartTime = this.parseStartTime(data.startTime);
     this.ensureFuture(parsedStartTime);
+    this.ensureWithinHorizon(parsedStartTime);
 
     const requestedPatientId = data.patientId?.trim();
     const patientId = requestedPatientId || user.id;
@@ -184,6 +204,7 @@ export class AppointmentService {
 
     if (normalizedUpdates.startTime) {
       this.ensureFuture(normalizedUpdates.startTime);
+      this.ensureWithinHorizon(normalizedUpdates.startTime);
     }
 
     if (normalizedUpdates.patientId !== undefined) {

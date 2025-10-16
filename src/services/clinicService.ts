@@ -1,3 +1,6 @@
+import {
+  DEFAULT_CLINIC_BOOKING_HORIZON_DAYS,
+} from '@walkinwatch/common/constants';
 import type {
   AppointmentDTO,
   ClinicAvailabilitySlot,
@@ -5,7 +8,9 @@ import type {
 } from '@walkinwatch/common/types';
 
 import { ValidationError } from '../errors/validationError';
-import type { AppointmentRepository } from '../repositories/appointmentRepository';
+import type {
+  AppointmentRepository,
+} from '../repositories/appointmentRepository';
 import type { ClinicRepository } from '../repositories/clinicRepository';
 
 const ACTIVE_APPOINTMENT_STATUSES: AppointmentDTO['status'][] = [
@@ -14,11 +19,22 @@ const ACTIVE_APPOINTMENT_STATUSES: AppointmentDTO['status'][] = [
   'IN_SESSION',
 ];
 
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const FIVE_MINUTES_IN_MS = 5 * 60 * 1000;
+
 export class ClinicService {
   constructor(
     private clinicRepository: ClinicRepository,
     private appointmentRepository: AppointmentRepository,
-  ) {}
+    maxDaysInAdvance?: number,
+  ) {
+    const normalized = typeof maxDaysInAdvance === 'number' && Number.isFinite(maxDaysInAdvance)
+      ? Math.max(0, Math.floor(maxDaysInAdvance))
+      : DEFAULT_CLINIC_BOOKING_HORIZON_DAYS;
+    this.maxDaysInAdvance = normalized;
+  }
+
+  private readonly maxDaysInAdvance: number;
 
   public async listActiveClinics(): Promise<ClinicDTO[]> {
     const clinics = await this.clinicRepository.findActive();
@@ -51,12 +67,31 @@ export class ClinicService {
       clinics.map(async (clinic) => {
         const slots = clinic.metadata?.availableTimeSlots;
         if (!slots || slots.length === 0) {
-          return clinic;
+          return {
+            ...clinic,
+            metadata: clinic.metadata
+              ? {
+                ...clinic.metadata,
+                bookingHorizonDays: this.maxDaysInAdvance,
+              }
+              : {
+                availableTimeSlots: [],
+                bookingHorizonDays: this.maxDaysInAdvance,
+              },
+          };
         }
 
-        const slotTimes = this.extractSlotTimes(slots);
+        const filteredSlots = this.filterSlotsWithinHorizon(slots);
+        const slotTimes = this.extractSlotTimes(filteredSlots);
         if (slotTimes.length === 0) {
-          return clinic;
+          return {
+            ...clinic,
+            metadata: {
+              ...(clinic.metadata ?? {}),
+              availableTimeSlots: [],
+              bookingHorizonDays: this.maxDaysInAdvance,
+            },
+          };
         }
 
         const earliest = new Date(Math.min(...slotTimes));
@@ -87,7 +122,7 @@ export class ClinicService {
             }),
         );
 
-        const normalizedSlots = slots.map((slot) => {
+        const normalizedSlots = filteredSlots.map((slot) => {
           if (!slot?.date) {
             return {
               ...slot,
@@ -117,6 +152,7 @@ export class ClinicService {
         const updatedMetadata = {
           ...(clinic.metadata ?? {}),
           availableTimeSlots: normalizedSlots,
+          bookingHorizonDays: this.maxDaysInAdvance,
         };
 
         return {
@@ -137,6 +173,28 @@ export class ClinicService {
         return date.getTime();
       })
       .filter((timestamp) => Number.isFinite(timestamp));
+  }
+
+  private filterSlotsWithinHorizon(slots: ClinicAvailabilitySlot[]): ClinicAvailabilitySlot[] {
+    if (!Array.isArray(slots) || slots.length === 0) {
+      return [];
+    }
+
+    const now = Date.now();
+    const earliestAllowed = now - FIVE_MINUTES_IN_MS;
+    const horizonWindow = (this.maxDaysInAdvance * DAY_IN_MS) + DAY_IN_MS;
+    const latestAllowed = now + horizonWindow;
+
+    return slots.filter((slot) => {
+      if (!slot?.date) {
+        return false;
+      }
+      const timestamp = new Date(slot.date).getTime();
+      if (!Number.isFinite(timestamp)) {
+        return false;
+      }
+      return timestamp >= earliestAllowed && timestamp <= latestAllowed;
+    });
   }
 
   private createLocalDateTimeExtractor(

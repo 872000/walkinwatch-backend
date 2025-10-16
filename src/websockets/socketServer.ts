@@ -38,6 +38,7 @@ type ClinicListingPayload = {
   services: string[];
   phoneNumber: string;
   availableTimeSlots: ClinicAvailabilitySlot[];
+  bookingHorizonDays: number | null;
 };
 
 type SocketServerConfig = {
@@ -237,6 +238,9 @@ class SocketServer extends WebSocketServer {
       services,
       phoneNumber: clinic.phoneNumber ?? 'Phone not available',
       availableTimeSlots,
+      bookingHorizonDays: typeof clinic.metadata?.bookingHorizonDays === 'number'
+        ? clinic.metadata.bookingHorizonDays
+        : null,
     };
   }
 

@@ -35,6 +35,7 @@ describe('AppointmentService', () => {
       repository as unknown as AppointmentRepository,
       clinicService as unknown as ClinicService,
       clinicAvailabilityPublisher,
+      30,
     );
   });
 
@@ -165,6 +166,18 @@ describe('AppointmentService', () => {
     repository.hasActiveAppointment.mockResolvedValueOnce(true);
 
     await expect(service.createAppointment(payload, user)).rejects.toThrow('Selected time slot is no longer available.');
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects when startTime exceeds the booking horizon', async () => {
+    const user = createTestUser();
+    const farFutureISO = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString();
+    const payload: CreateAppointmentDTO = {
+      clinicId: 'clinic-1',
+      startTime: farFutureISO,
+    };
+
+    await expect(service.createAppointment(payload, user)).rejects.toThrow('Start time cannot be more than 30 days in advance.');
     expect(repository.create).not.toHaveBeenCalled();
   });
 
