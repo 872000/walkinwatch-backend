@@ -78,6 +78,19 @@ class WebSocketManager {
     }
   }
 
+  public async notifyClinicAvailabilityChanged(clinicId: string): Promise<void> {
+    try {
+      await this.serviceSocketServer.broadcastClinicAvailability(clinicId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Failed to broadcast clinic availability change: ${message}`,
+        ['notifyClinicAvailabilityChanged'],
+        process.env.NODE_ENV !== 'production' || false,
+      );
+    }
+  }
+
 }
 
 export default WebSocketManager;

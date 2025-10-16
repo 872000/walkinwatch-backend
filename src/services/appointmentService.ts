@@ -5,16 +5,22 @@ import { ConflictError } from '../errors/conflictError';
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
 import type { AppointmentRepository } from '../repositories/appointmentRepository';
+import { logWarn } from '../utils/logger';
 
 import type { ClinicService } from './clinicService';
 
 const MANAGE_ROLES = ['ADMIN', 'STAFF'];
 const DUPLICATE_APPOINTMENT_MESSAGE = 'You already have an active appointment at this time.';
 
+export interface ClinicAvailabilityPublisher {
+  notifyClinicAvailabilityChanged(clinicId: string): Promise<void>;
+}
+
 export class AppointmentService {
   constructor(
     private appointmentRepository: AppointmentRepository,
     private clinicService: ClinicService,
+    private clinicAvailabilityPublisher?: ClinicAvailabilityPublisher,
   ) {}
 
   private hasManageRole(user: UserDTO): boolean {
@@ -116,25 +122,44 @@ export class AppointmentService {
       throw error;
     }
 
-    return {
+    const normalizedAppointment = {
       ...appointment,
       patientId: appointment.patientId ?? patientId,
       patientName: appointment.patientName ?? derivedPatientName ?? undefined,
     };
+
+    this.publishAvailabilityChange(clinicId);
+
+    return normalizedAppointment;
   }
 
-  public async getClinicAppointments(clinicId: string, user: UserDTO): Promise<AppointmentDTO[]> {
-    await this.clinicService.ensureClinicExists(clinicId);
+  public async getClinicAppointments(clinicId: string | undefined, user: UserDTO): Promise<AppointmentDTO[]> {
+    const normalizedClinicId = clinicId?.trim();
+    const wantsAllClinics = !normalizedClinicId || normalizedClinicId.toLowerCase() === 'all';
+
+    if (wantsAllClinics) {
+      if (this.hasManageRole(user)) {
+        return this.appointmentRepository.findAll();
+      }
+
+      if (!user.id) {
+        return [];
+      }
+
+      return this.appointmentRepository.findByUserId(user.id);
+    }
+
+    await this.clinicService.ensureClinicExists(normalizedClinicId);
 
     if (this.hasManageRole(user)) {
-      return this.appointmentRepository.findByClinicId(clinicId);
+      return this.appointmentRepository.findByClinicId(normalizedClinicId);
     }
 
     if (!user.id) {
       return [];
     }
 
-    return this.appointmentRepository.findByClinicIdForUser(clinicId, user.id);
+    return this.appointmentRepository.findByClinicIdForUser(normalizedClinicId, user.id);
   }
 
   public async updateAppointment(
@@ -207,7 +232,16 @@ export class AppointmentService {
     const bookingOwnerId = effectivePatientId ?? appointment.createdBy;
 
     try {
-      return await this.appointmentRepository.update(id, normalizedUpdates, bookingOwnerId);
+      const updatedAppointment = await this.appointmentRepository.update(id, normalizedUpdates, bookingOwnerId);
+
+      if (updatedAppointment) {
+        this.publishAvailabilityChange(updatedAppointment.clinicId);
+        if (updatedAppointment.clinicId !== appointment.clinicId) {
+          this.publishAvailabilityChange(appointment.clinicId);
+        }
+      }
+
+      return updatedAppointment;
     } catch (error) {
       if (error instanceof MongoServerError && error.code === 11000) {
         throw new ConflictError(DUPLICATE_APPOINTMENT_MESSAGE);
@@ -256,7 +290,13 @@ export class AppointmentService {
       updates.waitTime = waitTime;
     }
 
-    return this.appointmentRepository.update(id, updates);
+    const updatedAppointment = await this.appointmentRepository.update(id, updates);
+
+    if (updatedAppointment) {
+      this.publishAvailabilityChange(updatedAppointment.clinicId);
+    }
+
+    return updatedAppointment;
   }
 
   public async setWaitTime(
@@ -273,5 +313,20 @@ export class AppointmentService {
 
     const normalized = Math.max(0, Math.round(waitTime));
     return this.appointmentRepository.update(id, { waitTime: normalized });
+  }
+
+  private publishAvailabilityChange(clinicId: string): void {
+    if (!this.clinicAvailabilityPublisher) {
+      return;
+    }
+
+    void this.clinicAvailabilityPublisher
+      .notifyClinicAvailabilityChanged(clinicId)
+      .catch((error: unknown) => {
+        logWarn('Failed to broadcast clinic availability change', {
+          clinicId,
+          error: error instanceof Error ? error.message : error,
+        });
+      });
   }
 }

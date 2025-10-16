@@ -60,6 +60,28 @@ export class AppointmentRepository {
     });
   }
 
+  private buildOwnerConditions(userId: string): Document[] {
+    const normalized = userId.trim();
+    if (!normalized) {
+      return [];
+    }
+
+    const conditions: Document[] = [
+      { patientId: normalized },
+      { createdBy: normalized },
+      { bookingOwnerId: normalized },
+    ];
+
+    if (ObjectId.isValid(normalized)) {
+      const objectId = new ObjectId(normalized);
+      conditions.push({ patientId: objectId });
+      conditions.push({ createdBy: objectId });
+      conditions.push({ bookingOwnerId: objectId });
+    }
+
+    return conditions;
+  }
+
   public async create(
     appointmentData: {
       clinicId: string;
@@ -116,22 +138,37 @@ export class AppointmentRepository {
   }
 
   public async findByClinicIdForUser(clinicId: string, userId: string): Promise<AppointmentDTO[]> {
-    const orConditions: Document[] = [
-      { patientId: userId },
-      { createdBy: userId },
-    ];
-
-    if (ObjectId.isValid(userId)) {
-      const objectId = new ObjectId(userId);
-      orConditions.push({ patientId: objectId });
-      orConditions.push({ createdBy: objectId });
-    }
-
+    const orConditions = this.buildOwnerConditions(userId);
     const appointments = await this.collection
       .find({
         clinicId,
         $or: orConditions,
       })
+      .sort({ startTime: 1 })
+      .toArray();
+
+    return appointments.map(mapAppointment);
+  }
+
+  public async findByUserId(userId: string): Promise<AppointmentDTO[]> {
+    const orConditions = this.buildOwnerConditions(userId);
+    if (orConditions.length === 0) {
+      return [];
+    }
+
+    const appointments = await this.collection
+      .find({
+        $or: orConditions,
+      })
+      .sort({ startTime: 1 })
+      .toArray();
+
+    return appointments.map(mapAppointment);
+  }
+
+  public async findAll(): Promise<AppointmentDTO[]> {
+    const appointments = await this.collection
+      .find({})
       .sort({ startTime: 1 })
       .toArray();
 

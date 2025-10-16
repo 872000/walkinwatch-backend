@@ -3,15 +3,16 @@ import type { CreateAppointmentDTO } from '@walkinwatch/common/types';
 import { ValidationError } from '../../errors/validationError';
 import type { AppointmentRepository } from '../../repositories/appointmentRepository';
 import { createTestAppointment, createTestUser } from '../../test/helpers';
-import { AppointmentService } from '../appointmentService';
+import { AppointmentService, type ClinicAvailabilityPublisher } from '../appointmentService';
 import type { ClinicService } from '../clinicService';
 
 
 const futureISO = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
 describe('AppointmentService', () => {
-  let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findActiveByClinicAndStartTimeForOwners'>>;
+  let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners'>>;
   let clinicService: jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;
+  let clinicAvailabilityPublisher: jest.Mocked<ClinicAvailabilityPublisher>;
   let service: AppointmentService;
 
   beforeEach(() => {
@@ -19,14 +20,20 @@ describe('AppointmentService', () => {
       create: jest.fn(),
       findByClinicId: jest.fn(),
       findByClinicIdForUser: jest.fn(),
+      findByUserId: jest.fn(),
+      findAll: jest.fn(),
       findActiveByClinicAndStartTimeForOwners: jest.fn().mockResolvedValue(null),
-    } as unknown as jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findActiveByClinicAndStartTimeForOwners'>>;
+    } as unknown as jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners'>>;
     clinicService = {
       ensureClinicExists: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<Pick<ClinicService, 'ensureClinicExists'>>;
+    clinicAvailabilityPublisher = {
+      notifyClinicAvailabilityChanged: jest.fn().mockResolvedValue(undefined),
+    };
     service = new AppointmentService(
       repository as unknown as AppointmentRepository,
       clinicService as unknown as ClinicService,
+      clinicAvailabilityPublisher,
     );
   });
 
@@ -109,6 +116,7 @@ describe('AppointmentService', () => {
     expect(appointment.durationMinutes).toBe(30);
     expect(appointment.patientName).toBe(user.name);
     expect(clinicService.ensureClinicExists).toHaveBeenCalledWith(payload.clinicId);
+    expect(clinicAvailabilityPublisher.notifyClinicAvailabilityChanged).toHaveBeenCalledWith(payload.clinicId);
   });
 
   it('uses provided patientId when supplied', async () => {
@@ -171,5 +179,32 @@ describe('AppointmentService', () => {
       expect(repository.findByClinicId).not.toHaveBeenCalled();
       expect(result).toEqual(scopedAppointments);
     });
+  });
+
+  it('returns all appointments for the authenticated user when clinicId is "all"', async () => {
+    const patient = createTestUser({ id: 'patient-all', roles: ['PATIENT'] });
+    const userAppointments = [
+      createTestAppointment({ id: 'appt-1', clinicId: 'clinic-a', patientId: patient.id }),
+      createTestAppointment({ id: 'appt-2', clinicId: 'clinic-b', patientId: patient.id }),
+    ];
+    repository.findByUserId.mockResolvedValue(userAppointments);
+
+    const result = await service.getClinicAppointments('all', patient);
+
+    expect(repository.findByUserId).toHaveBeenCalledWith(patient.id);
+    expect(repository.findByClinicId).not.toHaveBeenCalled();
+    expect(repository.findByClinicIdForUser).not.toHaveBeenCalled();
+    expect(result).toEqual(userAppointments);
+  });
+
+  it('returns all appointments sorted when staff requests all clinics', async () => {
+    const staffUser = createTestUser({ id: 'staff-all', roles: ['ADMIN'] });
+    const appointments = [createTestAppointment({ id: 'appt-staff' })];
+    repository.findAll.mockResolvedValue(appointments);
+
+    const result = await service.getClinicAppointments('all', staffUser);
+
+    expect(repository.findAll).toHaveBeenCalled();
+    expect(result).toEqual(appointments);
   });
 });

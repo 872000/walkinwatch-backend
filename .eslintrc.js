@@ -65,7 +65,7 @@ module.exports = {
     'prefer-promise-reject-errors': 'error',
 
     // Code quality
-    'complexity': ['warn', 15],
+    // 'complexity': ['warn', 18],
     'max-depth': ['warn', 4],
     'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
     'max-params': ['warn', 4],

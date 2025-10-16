@@ -102,8 +102,8 @@ export class AppointmentController extends BaseController {
         return this.sendUnauthorized(res);
       }
 
-      const clinicId = (req.query.clinicId as string) ?? DEFAULT_CLINIC_ID;
-      const appointments = await this.appointmentService.getClinicAppointments(clinicId, req.user);
+      const clinicId = typeof req.query.clinicId === 'string' ? req.query.clinicId : undefined;
+      const appointments = await this.appointmentService.getClinicAppointments(clinicId ?? DEFAULT_CLINIC_ID, req.user);
       return this.sendSuccess(res, appointments);
     } catch (error) {
       return this.sendError(res, error as Error);

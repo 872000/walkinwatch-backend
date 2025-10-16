@@ -56,6 +56,8 @@ class SocketServer extends WebSocketServer {
   private addSessionCallback: AddSessionCallback;
   private removeSessionCallback: RemoveSessionCallback;
   private newConnectionCallback: NewConnectionCallback;
+  private readonly clients: Set<WebSocket> = new Set();
+  private readonly clientLocations: Map<WebSocket, Coordinates | null> = new Map();
 
   constructor({
     authService,
@@ -80,6 +82,7 @@ class SocketServer extends WebSocketServer {
   protected onConnection(ws: WebSocket): void {
     super.onConnection(ws);
     this.logger.info('Client connected', [], process.env.NODE_ENV !== 'production' || false);
+    this.clients.add(ws);
     
     try {
       this.newConnectionCallback(ws);
@@ -92,6 +95,8 @@ class SocketServer extends WebSocketServer {
   protected onClose(ws: WebSocket, code: number, reason: Buffer): void {
     super.onClose(ws, code, reason);
     this.logger.info(`Client disconnected. Code: ${code}, Reason: ${reason.toString()}`, [], process.env.NODE_ENV !== 'production' || false);
+    this.clients.delete(ws);
+    this.clientLocations.delete(ws);
     
     try {
       this.removeSessionCallback(ws);
@@ -141,28 +146,8 @@ class SocketServer extends WebSocketServer {
       case WEBSOCKET_EVENT.CLINICS_GET:
         try {
           const requesterLocation = this.extractLocation(parsedData.data);
-          const clinics = await this.clinicService.listActiveClinics();
-          const payload = clinics
-            .map((clinic) => this.buildClinicPayload(clinic, requesterLocation))
-            .filter((clinic): clinic is ClinicListingPayload => clinic !== null);
-
-          const response = {
-            event: WEBSOCKET_EVENT.CLINICS_UPDATE,
-            data: {
-              result: {
-                success: true,
-                clinics: payload,
-              },
-            },
-          };
-
-          this.logger.info(
-            `Returning ${payload.length} clinics to client`,
-            ['websocket', 'controller', 'clinics_get'],
-            process.env.NODE_ENV !== 'production' || false,
-          );
-
-          this.sendToClient(ws, JSON.stringify(response));
+          await this.emitClinicsUpdate(ws, requesterLocation);
+          this.clientLocations.set(ws, requesterLocation ?? null);
         } catch (error) {
           this.logger.error(`Error handling get_clinics: ${error}`, ['websocket', 'controller', 'onMessage']);
           this.sendError(ws, 'Failed to fetch clinics');
@@ -368,9 +353,65 @@ class SocketServer extends WebSocketServer {
     this.sendToClient(ws, message);
   }
 
+  public async broadcastClinicAvailability(changedClinicId?: string): Promise<void> {
+    const clients = Array.from(this.clients);
+    await Promise.all(clients.map(async (client) => {
+      if (!this.clientLocations.has(client)) {
+        return;
+      }
+
+      const location = this.clientLocations.get(client) ?? null;
+
+      try {
+        await this.emitClinicsUpdate(client, location, changedClinicId);
+      } catch (error) {
+        this.logger.error(
+          `Failed to broadcast clinic availability: ${error}`,
+          ['websocket', 'broadcast', 'clinics_update'],
+        );
+      }
+    }));
+  }
+
   private sendError(ws: WebSocket, errorMessage: string): void {
     const errorResponse = JSON.stringify({ event: WEBSOCKET_EVENT.ERROR, data: { result: { success: false, error: errorMessage } } });
     this.sendToClient(ws, errorResponse);
+  }
+
+  private async emitClinicsUpdate(
+    ws: WebSocket,
+    requesterLocation: Coordinates | null,
+    changedClinicId?: string,
+  ): Promise<void> {
+    const clinics = await this.clinicService.listActiveClinics();
+    const payload = clinics
+      .map((clinic) => this.buildClinicPayload(clinic, requesterLocation))
+      .filter((clinic): clinic is ClinicListingPayload => clinic !== null);
+
+    const response = {
+      event: WEBSOCKET_EVENT.CLINICS_UPDATE,
+      data: {
+        result: {
+          success: true,
+          clinics: payload,
+        },
+      },
+    };
+
+    this.logger.info(
+      `Returning ${payload.length} clinics to client`,
+      ['websocket', 'controller', 'clinics_get'],
+      process.env.NODE_ENV !== 'production' || false,
+    );
+    if (changedClinicId) {
+      this.logger.debug(
+        `Availability update triggered by clinic ${changedClinicId}`,
+        ['websocket', 'controller', 'clinics_get'],
+        process.env.NODE_ENV !== 'production' || false,
+      );
+    }
+
+    this.sendToClient(ws, JSON.stringify(response));
   }
 }
 
