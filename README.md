@@ -37,6 +37,22 @@ LLM_LOCAL_MODEL=llama3.1:8b
 
 Run `ollama serve` locally to use the `local` provider. The `GET /api/llm/health` endpoint explains remediation steps if the local model is unavailable.
 
+## Email Confirmations
+Appointment confirmation emails are sent via SMTP when the following variables are configured in `.env`:
+
+```
+EMAIL_ENABLED=true
+EMAIL_HOST=smtp.your-provider.com
+EMAIL_PORT=587
+EMAIL_SECURE=false            # set to true for port 465 / TLS
+EMAIL_USERNAME=apikey-or-username
+EMAIL_PASSWORD=super-secret
+EMAIL_FROM_ADDRESS=no-reply@walkinwatch.com
+EMAIL_FROM_NAME="Walk-In Watch"
+```
+
+Leave `EMAIL_ENABLED=false` for local development if you do not have credentials. Booking will still succeed; the email dispatch is simply skipped.
+
 ## Local Ollama Setup (macOS)
 1. Install the runtime: `brew install ollama`.
 2. Start the background service: `brew services start ollama`.

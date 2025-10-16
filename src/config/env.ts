@@ -53,6 +53,14 @@ const envSchema = Joi.object({
   DEVTOOLS_DEFAULT_USER_IS_ADMIN: Joi.boolean().truthy('true').truthy('1').falsy('false').falsy('0').empty('').default(true),
   APPOINTMENT_MAX_DAYS_IN_ADVANCE: Joi.number().integer().min(0).default(30),
   APPOINTMENT_QUICK_SELECT_DAYS: Joi.number().integer().min(1).default(7),
+  EMAIL_ENABLED: Joi.boolean().truthy('true').truthy('1').falsy('false').falsy('0').empty('').default(false),
+  EMAIL_HOST: Joi.string().empty('').default(''),
+  EMAIL_PORT: Joi.number().integer().min(1).max(65535).default(587),
+  EMAIL_SECURE: Joi.boolean().truthy('true').truthy('1').falsy('false').falsy('0').empty('').default(false),
+  EMAIL_USERNAME: Joi.string().empty('').default(''),
+  EMAIL_PASSWORD: Joi.string().empty('').default(''),
+  EMAIL_FROM_ADDRESS: Joi.string().email({ tlds: { allow: false } }).empty('').default('no-reply@walkinwatch.test'),
+  EMAIL_FROM_NAME: Joi.string().empty('').default('Walk-In Watch'),
 })
   .unknown()
   .required();
@@ -89,6 +97,14 @@ type EnvVars = {
   DEVTOOLS_DEFAULT_USER_IS_ADMIN: boolean;
   APPOINTMENT_MAX_DAYS_IN_ADVANCE: number;
   APPOINTMENT_QUICK_SELECT_DAYS: number;
+  EMAIL_ENABLED: boolean;
+  EMAIL_HOST: string;
+  EMAIL_PORT: number;
+  EMAIL_SECURE: boolean;
+  EMAIL_USERNAME: string;
+  EMAIL_PASSWORD: string;
+  EMAIL_FROM_ADDRESS: string;
+  EMAIL_FROM_NAME: string;
 };
 
 const validationResult = envSchema.validate(process.env, {
@@ -157,6 +173,16 @@ export const envConfig: EnvConfig = {
   appointments: {
     maxDaysInAdvance: envVars.APPOINTMENT_MAX_DAYS_IN_ADVANCE,
     quickSelectDays: envVars.APPOINTMENT_QUICK_SELECT_DAYS,
+  },
+  email: {
+    enabled: envVars.EMAIL_ENABLED,
+    host: envVars.EMAIL_HOST,
+    port: envVars.EMAIL_PORT,
+    secure: envVars.EMAIL_SECURE,
+    username: envVars.EMAIL_USERNAME,
+    password: envVars.EMAIL_PASSWORD,
+    fromAddress: envVars.EMAIL_FROM_ADDRESS,
+    fromName: envVars.EMAIL_FROM_NAME,
   },
 };
 

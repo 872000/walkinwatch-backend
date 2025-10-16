@@ -5,38 +5,36 @@ import type { ClinicRepository } from '../../repositories/clinicRepository';
 import { createTestAppointment } from '../../test/helpers';
 import { ClinicService } from '../clinicService';
 
-const createBaseClinic = (): ClinicDTO => {
-  return {
-    id: 'clinic-1',
-    code: 'clinic-1',
-    name: 'Clinic One',
-    timezone: 'America/Toronto',
-    phoneNumber: null,
-    addressLine1: null,
-    addressLine2: null,
-    city: null,
-    province: null,
-    postalCode: null,
-    country: null,
-    isActive: true,
-    createdAt: new Date('2024-01-01T00:00:00.000Z'),
-    updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-    metadata: {
-      availableTimeSlots: [
-        {
-          date: '2030-12-10T13:00:00.000Z',
-          time: '8:00 AM',
-          isAvailable: true,
-        },
-        {
-          date: '2030-12-10T13:30:00.000Z',
-          time: '8:30 AM',
-          isAvailable: false,
-        },
-      ],
-    },
-  };
-};
+const createBaseClinic = (): ClinicDTO => ({
+  id: 'clinic-1',
+  code: 'clinic-1',
+  name: 'Clinic One',
+  timezone: 'America/Toronto',
+  phoneNumber: null,
+  addressLine1: null,
+  addressLine2: null,
+  city: null,
+  province: null,
+  postalCode: null,
+  country: null,
+  isActive: true,
+  createdAt: new Date('2024-01-01T00:00:00.000Z'),
+  updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+  metadata: {
+    availableTimeSlots: [
+      {
+        date: '2030-12-10T13:00:00.000Z',
+        time: '8:00 AM',
+        isAvailable: true,
+      },
+      {
+        date: '2030-12-10T13:30:00.000Z',
+        time: '8:30 AM',
+        isAvailable: false,
+      },
+    ],
+  },
+});
 
 describe('ClinicService', () => {
   let clinicRepository: jest.Mocked<Pick<ClinicRepository, 'findActive' | 'findById' | 'existsActive'>>;

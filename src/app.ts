@@ -29,6 +29,7 @@ import { AppointmentService } from './services/appointmentService';
 import AuthService from './services/authService';
 import { ClinicService } from './services/clinicService';
 import { LLMService } from './services/llm/llmService';
+import { EmailService } from './services/notifications/emailService';
 import { WaitTimeService } from './services/waitTimeService';
 import { WalkInService } from './services/walkInService';
 import WebSocketManager from './websockets/websocketManager';
@@ -58,6 +59,7 @@ class App {
   private analyticsService: AnalyticsService;
   private llmLogRepository: LlmLogRepository;
   private llmService: LLMService;
+  private emailService: EmailService;
 
   constructor(envConfig: EnvConfig, db: Db) {
     this.logger = new Logger('output/app.log', ['App'], process.env.NODE_ENV !== 'production' || false);
@@ -81,11 +83,13 @@ class App {
     this.llmLogRepository = new LlmLogRepository(this.db);
     this.llmService = new LLMService();
     this.websocketManager = new WebSocketManager(this.authService, this.clinicService, envConfig);
+    this.emailService = new EmailService(envConfig.email);
     this.appointmentService = new AppointmentService(
       this.appointmentRepository,
       this.clinicService,
       this.websocketManager,
       envConfig.appointments.maxDaysInAdvance,
+      this.emailService,
     );
 
     this.initializeRoutes();
