@@ -27,7 +27,15 @@ jobs:
             echo "::error::Missing COMMON_REPO_TOKEN secret with read access to Walk-In-Watch/walkinwatch-common." >&2
             exit 1
           fi
-          git clone --depth=1 https://x-access-token:${COMMON_REPO_TOKEN}@github.com/Walk-In-Watch/walkinwatch-common.git ../walkinwatch-common
+          COMMON_REF="${COMMON_REPO_REF:-${GITHUB_REF_NAME}}"
+          DEFAULT_REF="main"
+          REMOTE_URL="https://x-access-token:${COMMON_REPO_TOKEN}@github.com/Walk-In-Watch/walkinwatch-common.git"
+          if git ls-remote --heads "${REMOTE_URL}" "${COMMON_REF}" >/dev/null 2>&1; then
+            git clone --depth=1 --branch "${COMMON_REF}" "${REMOTE_URL}" ../walkinwatch-common
+          else
+            echo "::warning::Branch '${COMMON_REF}' not found in walkinwatch-common; falling back to '${DEFAULT_REF}'." >&2
+            git clone --depth=1 --branch "${DEFAULT_REF}" "${REMOTE_URL}" ../walkinwatch-common
+          fi
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
