@@ -30,10 +30,11 @@ jobs:
           COMMON_REF="${COMMON_REPO_REF:-${GITHUB_REF_NAME}}"
           DEFAULT_REF="main"
           REMOTE_URL="https://x-access-token:${COMMON_REPO_TOKEN}@github.com/Walk-In-Watch/walkinwatch-common.git"
-          if git ls-remote --heads "${REMOTE_URL}" "${COMMON_REF}" >/dev/null 2>&1; then
-            git clone --depth=1 --branch "${COMMON_REF}" "${REMOTE_URL}" ../walkinwatch-common
+          if git clone --depth=1 --branch "${COMMON_REF}" "${REMOTE_URL}" ../walkinwatch-common; then
+            echo "Cloned walkinwatch-common@${COMMON_REF}"
           else
-            echo "::warning::Branch '${COMMON_REF}' not found in walkinwatch-common; falling back to '${DEFAULT_REF}'." >&2
+            echo "::warning::Failed to clone walkinwatch-common@${COMMON_REF}; falling back to '${DEFAULT_REF}'." >&2
+            rm -rf ../walkinwatch-common
             git clone --depth=1 --branch "${DEFAULT_REF}" "${REMOTE_URL}" ../walkinwatch-common
           fi
 
