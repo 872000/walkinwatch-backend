@@ -28,14 +28,14 @@ jobs:
             exit 1
           fi
           COMMON_REF="${COMMON_REPO_REF:-${GITHUB_REF_NAME}}"
-          DEFAULT_REF="main"
+          FALLBACK_REF="dev"
           REMOTE_URL="https://x-access-token:${COMMON_REPO_TOKEN}@github.com/Walk-In-Watch/walkinwatch-common.git"
           if git clone --depth=1 --branch "${COMMON_REF}" "${REMOTE_URL}" ../walkinwatch-common; then
             echo "Cloned walkinwatch-common@${COMMON_REF}"
           else
-            echo "::warning::Failed to clone walkinwatch-common@${COMMON_REF}; falling back to '${DEFAULT_REF}'." >&2
+            echo "::warning::Failed to clone walkinwatch-common@${COMMON_REF}; falling back to '${FALLBACK_REF}'." >&2
             rm -rf ../walkinwatch-common
-            git clone --depth=1 --branch "${DEFAULT_REF}" "${REMOTE_URL}" ../walkinwatch-common
+            git clone --depth=1 --branch "${FALLBACK_REF}" "${REMOTE_URL}" ../walkinwatch-common
           fi
 
       - name: Set up pnpm
