@@ -16,12 +16,23 @@ jobs:
     env:
       CI: true
       HUSKY: 0
-    defaults:
-      run:
-        working-directory: walkinwatch-backend
     steps:
-      - name: Checkout repository
+      - name: Checkout backend
         uses: actions/checkout@v4
+        with:
+          path: backend
+
+      - name: Checkout shared package
+        uses: actions/checkout@v4
+        with:
+          repository: Walk-In-Watch/walkinwatch-common
+          path: walkinwatch-common
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -29,31 +40,33 @@ jobs:
           node-version: 20
           cache: pnpm
           cache-dependency-path: |
-            walkinwatch-backend/pnpm-lock.yaml
+            backend/pnpm-lock.yaml
             walkinwatch-common/pnpm-lock.yaml
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
+      - name: Install shared dependencies
+        working-directory: walkinwatch-common
+        run: pnpm install --frozen-lockfile
 
-      - name: Prepare shared package
-        run: |
-          pnpm --dir walkinwatch-common install --frozen-lockfile
-          pnpm --dir walkinwatch-common run build
-        working-directory: .
+      - name: Build shared package
+        working-directory: walkinwatch-common
+        run: pnpm run build
 
-      - name: Install dependencies
+      - name: Install backend dependencies
+        working-directory: backend
         run: pnpm install --frozen-lockfile
 
       - name: Lint
+        working-directory: backend
         run: pnpm run lint
 
       - name: Typecheck
+        working-directory: backend
         run: pnpm run typecheck
 
       - name: Test
+        working-directory: backend
         run: pnpm run test -- --runInBand
 
       - name: Build
+        working-directory: backend
         run: pnpm run build
