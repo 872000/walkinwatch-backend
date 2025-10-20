@@ -16,15 +16,18 @@ jobs:
     env:
       CI: true
       HUSKY: 0
+      COMMON_REPO_TOKEN: ${{ secrets.COMMON_REPO_TOKEN }}
     steps:
       - name: Checkout backend
         uses: actions/checkout@v4
 
       - name: Checkout shared package
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git clone --depth=1 https://x-access-token:${GH_TOKEN}@github.com/Walk-In-Watch/walkinwatch-common.git ../walkinwatch-common
+          if [[ -z "${COMMON_REPO_TOKEN}" ]]; then
+            echo "::error::Missing COMMON_REPO_TOKEN secret with read access to Walk-In-Watch/walkinwatch-common." >&2
+            exit 1
+          fi
+          git clone --depth=1 https://x-access-token:${COMMON_REPO_TOKEN}@github.com/Walk-In-Watch/walkinwatch-common.git ../walkinwatch-common
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
