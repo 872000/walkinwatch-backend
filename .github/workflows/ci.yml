@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: true
+      HUSKY: 0
+      COMMON_REPO_TOKEN: ${{ secrets.COMMON_REPO_TOKEN }}
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+
+      - name: Checkout shared package
+        run: |
+          if [[ -z "${COMMON_REPO_TOKEN}" ]]; then
+            echo "::error::Missing COMMON_REPO_TOKEN secret with read access to Walk-In-Watch/walkinwatch-common." >&2
+            exit 1
+          fi
+          COMMON_REF="${COMMON_REPO_REF:-${GITHUB_REF_NAME}}"
+          FALLBACK_REF="dev"
+          REMOTE_URL="https://x-access-token:${COMMON_REPO_TOKEN}@github.com/Walk-In-Watch/walkinwatch-common.git"
+          if git clone --depth=1 --branch "${COMMON_REF}" "${REMOTE_URL}" ../walkinwatch-common; then
+            echo "Cloned walkinwatch-common@${COMMON_REF}"
+          else
+            echo "::warning::Failed to clone walkinwatch-common@${COMMON_REF}; falling back to '${FALLBACK_REF}'." >&2
+            rm -rf ../walkinwatch-common
+            git clone --depth=1 --branch "${FALLBACK_REF}" "${REMOTE_URL}" ../walkinwatch-common
+          fi
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+
+      - name: Install shared dependencies
+        working-directory: ../walkinwatch-common
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        working-directory: ../walkinwatch-common
+        run: pnpm run build
+
+      - name: Install backend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Test
+        run: pnpm exec jest --runInBand --passWithNoTests
+
+      - name: Build
+        run: pnpm run build
