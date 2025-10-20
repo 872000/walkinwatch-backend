@@ -42,7 +42,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
-            ../walkinwatch-common/pnpm-lock.yaml
 
       - name: Install shared dependencies
         working-directory: ../walkinwatch-common
