@@ -70,7 +70,7 @@ jobs:
         run: pnpm run typecheck
 
       - name: Test
-        run: pnpm run test -- --runInBand --passWithNoTests
+        run: pnpm exec jest --runInBand --passWithNoTests
 
       - name: Build
         run: pnpm run build
