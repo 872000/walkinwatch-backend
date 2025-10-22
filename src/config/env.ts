@@ -28,6 +28,12 @@ const envSchema = Joi.object({
   MONGO_HOST: Joi.string().default('localhost'),
   MONGO_PORT: Joi.number().default(27017),
   MONGO_DATABASE: Joi.string().default('walkinwatch-test'),
+  MONGO_CONNECTION_STRING: Joi.string()
+    .uri({ scheme: ['mongodb', 'mongodb+srv'] })
+    .empty('')
+    .default(''),
+  MONGO_USERNAME: Joi.string().empty('').default(''),
+  MONGO_PASSWORD: Joi.string().empty('').default(''),
 
   ALLOWED_ORIGINS: Joi.string().default('*'),
   // JWT_SECRET: Required in production, optional with default in development
@@ -76,6 +82,9 @@ type EnvVars = {
   MONGO_HOST: string;
   MONGO_PORT: number;
   MONGO_DATABASE: string;
+  MONGO_CONNECTION_STRING: string;
+  MONGO_USERNAME: string;
+  MONGO_PASSWORD: string;
   ALLOWED_ORIGINS: string;
   JWT_SECRET: string;
   JWT_EXPIRES_IN: string;
@@ -139,6 +148,9 @@ export const envConfig: EnvConfig = {
     host: envVars.MONGO_HOST,
     port: envVars.MONGO_PORT,
     database: envVars.MONGO_DATABASE,
+    connectionString: envVars.MONGO_CONNECTION_STRING || undefined,
+    username: envVars.MONGO_USERNAME || undefined,
+    password: envVars.MONGO_PASSWORD || undefined,
   },
   host: {
     [SERVICE_NAME.GATEWAY_REST]: envVars.GATEWAY_REST_HOST,

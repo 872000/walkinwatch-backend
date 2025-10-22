@@ -13,11 +13,8 @@ import type {
 } from '@walkinwatch/common/types';
 import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
-import type { Db } from 'mongodb';
-import {
-  MongoClient,
-  ObjectId,
-} from 'mongodb';
+import type { Db, MongoClientOptions } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 
 // Load environment variables
 dotenv.config({ path: resolve(__dirname, '../../.env') });
@@ -202,6 +199,43 @@ const BUSY_SLOT_PATTERNS: number[][] = [
   [0, 4, 8, 12, 17, 21],
 ];
 
+const hasMongoCredentials = (uri: string): boolean => {
+  try {
+    const parsed = new URL(uri);
+    return Boolean(parsed.username || parsed.password);
+  } catch {
+    return /\/\/[^@]+@/.test(uri);
+  }
+};
+
+const resolveMongoConnection = (): { uri: string; options: MongoClientOptions } => {
+  const connectionString = (process.env.MONGO_CONNECTION_STRING || process.env.MONGO_URL || '').trim();
+  const username = (process.env.MONGO_USERNAME || process.env.MONGO_USER || '').trim();
+  const password = (process.env.MONGO_PASSWORD || process.env.MONGO_PASS || '').trim();
+  const host = process.env.MONGO_HOST || 'localhost';
+  const port = process.env.MONGO_PORT || '27017';
+  const database = process.env.MONGO_DATABASE || 'walkinwatch';
+
+  const options: MongoClientOptions = {};
+
+  if (connectionString) {
+    if (username && password && !hasMongoCredentials(connectionString)) {
+      options.auth = { username, password };
+    }
+
+    return { uri: connectionString, options };
+  }
+
+  const credentials =
+    username && password
+      ? `${encodeURIComponent(username)}:${encodeURIComponent(password)}@`
+      : '';
+
+  const uri = `mongodb://${credentials}${host}:${port}/${database}`;
+
+  return { uri, options };
+};
+
 const generateClinicTimeSlots = (
   seedOffset: number,
   timeZone: string,
@@ -246,14 +280,10 @@ class DatabaseSeeder {
   private client: MongoClient | null = null;
 
   async connect(): Promise<void> {
-    // Build MongoDB URL - use authentication only if credentials are provided
-    const mongoUrl = process.env.MONGO_URL ||
-      (process.env.MONGO_USER && process.env.MONGO_PASSWORD
-        ? `mongodb://${process.env.MONGO_USER}:${process.env.MONGO_PASSWORD}@${process.env.MONGO_HOST}:${process.env.MONGO_PORT}/${process.env.MONGO_DATABASE}`
-        : `mongodb://${process.env.MONGO_HOST || 'localhost'}:${process.env.MONGO_PORT || '27017'}/${process.env.MONGO_DATABASE || 'walkinwatch'}`);
+    const { uri, options } = resolveMongoConnection();
 
     console.log('🔗 Connecting to MongoDB...');
-    this.client = new MongoClient(mongoUrl);
+    this.client = new MongoClient(uri, Object.keys(options).length ? options : undefined);
     await this.client.connect();
     this.db = this.client.db(process.env.MONGO_DATABASE || 'walkinwatch');
     console.log('✅ Connected to MongoDB');
