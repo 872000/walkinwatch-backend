@@ -5,6 +5,8 @@
     "lib": ["es2020"],
     "outDir": "./dist",
     "rootDir": "./src",
+    // //Added this line
+    // "baseUrl": ".", 
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,

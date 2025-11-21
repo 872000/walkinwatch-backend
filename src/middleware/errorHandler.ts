@@ -1,1 +1,0 @@
-export { AppError, errorHandler } from '@walkinwatch/common'; 

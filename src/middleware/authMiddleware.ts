@@ -13,6 +13,7 @@ import type AuthService from '../services/authService';
 
 export const authMiddleware = (authService: AuthService, requiredRoles?: string[]) => async (req: Request, res: Response, next: NextFunction) => {
   try {
+    console.log("Auth Middleware: ");
     const headerToken = req.headers.authorization?.split(' ')[1];
     const cookieToken = req.headers.cookie
       ? cookie.parse(req.headers.cookie)[SESSION_COOKIE_NAME]

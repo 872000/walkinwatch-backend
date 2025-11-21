@@ -1,7 +1,7 @@
 import path from 'path';
 
 import { SERVICE_NAME } from '@walkinwatch/common/constants';
-import type { EnvConfig } from '@walkinwatch/common/types';
+import type { EnvConfig, StorageProviderName } from '@walkinwatch/common/types';
 import { config as dotenvConfig } from 'dotenv';
 import Joi from 'joi';
 
@@ -144,6 +144,24 @@ export const envConfig: EnvConfig = {
     secret: envVars.JWT_SECRET,
     expiresIn: envVars.JWT_EXPIRES_IN,
   },
+  storage: {
+  provider: (process.env.STORAGE_PROVIDER as StorageProviderName) || 'local',
+  bucket: process.env.STORAGE_BUCKET,
+  publicBaseUrl: process.env.STORAGE_PUBLIC_BASE_URL,
+  uploadPrefix: process.env.STORAGE_UPLOAD_PREFIX || 'uploads/',
+  signedUrlTtlSeconds: parseInt(process.env.STORAGE_SIGNED_URL_TTL || '3600'),
+  cacheControl: process.env.STORAGE_CACHE_CONTROL || 'public, max-age=31536000',
+  uploadsRoot: process.env.STORAGE_UPLOADS_ROOT || 'uploads',
+  credentials: process.env.STORAGE_CREDENTIALS
+    ? JSON.parse(process.env.STORAGE_CREDENTIALS)
+    : undefined,
+},
+session: {
+  accessTokenTtlMs: parseInt(process.env.ACCESS_TOKEN_TTL_MS || '3600000'), // 1 hour
+  refreshTokenTtlMs: parseInt(process.env.REFRESH_TOKEN_TTL_MS || '86400000'), // 24 hours
+  idleTimeoutMs: parseInt(process.env.IDLE_TIMEOUT_MS || '900000'), // 15 minutes
+},
+
   mongo: {
     host: envVars.MONGO_HOST,
     port: envVars.MONGO_PORT,

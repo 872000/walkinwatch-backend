@@ -1,13 +1,12 @@
-import { Router } from 'express';
-
-import { UserController } from '../controllers/userController';
+import { Router } from "express";
+import { UserController } from "../controllers/userController";
 import {
   authMiddleware,
   checkPermissions,
-} from '../middleware/authMiddleware';
-import type { UserRepository } from '../repositories/userRepository';
-import type AuthService from '../services/authService';
-import { UserService } from '../services/userService';
+} from "../middleware/authMiddleware";
+import type { UserRepository } from "../repositories/userRepository";
+import AuthService from "../services/authService";
+import UserService from "../services/userService";
 
 /**
  * @swagger
@@ -221,10 +220,11 @@ export class UserRoutes {
   constructor(userRepository: UserRepository, authService: AuthService) {
     this.router = Router();
     this.authService = authService;
-    
+
+    // ✅ Correctly initialize UserService with the repository
     const userService = new UserService(userRepository, authService);
-    this.userController = new UserController(userService);
-    
+    this.userController = new UserController(userService, authService);
+
     this.initializeRoutes();
   }
 

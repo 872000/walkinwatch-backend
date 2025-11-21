@@ -1,6 +1,9 @@
 import type { Db, MongoClientOptions } from 'mongodb';
 import { MongoClient } from 'mongodb';
 
+import { connectDb } from "@/utils/db";
+
+
 import App from './app';
 import { envConfig } from './config/env';
 
@@ -46,11 +49,12 @@ export async function initializeDatabase(): Promise<Db> {
 
 async function startServer() {
   try {
-    const db = await initializeDatabase();
+    const db = await connectDb();
+
     const app = new App(envConfig, db);
     app.start();
-  } catch (error) {
-    console.error('Failed to start server:', error);
+  } catch (err) {
+    console.error("❌ Failed to start server:", err);
     process.exit(1);
   }
 }
