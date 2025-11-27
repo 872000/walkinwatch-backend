@@ -3,6 +3,10 @@ import type { CreateAppointmentDTO } from '@walkinwatch/common/types';
 import type { Request, Response } from 'express';
 
 
+import type { WalkInPriority } from "@walkinwatch/common/types";
+
+import { WalkInRepository } from '@/repositories/walkInRepository';
+
 import { ValidationError } from '../errors/validationError';
 import type { AppointmentService } from '../services/appointmentService';
 
@@ -171,6 +175,93 @@ export class AppointmentController extends BaseController {
       return this.sendError(res, error as Error);
     }
   }
+
+  public async checkInAndQueue(req: Request, res: Response) {
+  try {
+    const appointmentId = req.params.id;
+
+    // 1. Load appointment
+    const appointment = await this.appointmentService.getById(appointmentId, req.user!);
+
+    if (!appointment) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
+
+    // 2. Mark appointment as CHECKED_IN
+    const checkedIn = await this.appointmentService.updateStatus(
+  appointmentId,
+  "CHECKED_IN",
+  req.user!
+);
+    // 3. Build queue entry from appointment
+    const queueEntryData = {
+      clinicId: appointment.clinicId,
+      patientName: appointment.patientName ?? "Appointment Patient",
+      reason: appointment.reasonCode ?? "Appointment",
+      priority: "STANDARD" as WalkInPriority,
+      slotId: new Date(appointment.startTime).toISOString(),
+      contactInfo: appointment.contactInfo ?? undefined,
+      notes: appointment.notes,
+      issuedBy: req.user?.email ?? "system",
+    };
+    // 4. Insert into walk-in queue as APPOINTMENT type
+    // const walkInRepo = new WalkInRepository(this.appointmentService.db);
+    const db = req.app.get("db");
+    const walkInRepo = new WalkInRepository(db);
+
+    const queueEntry = await walkInRepo.create({
+  clinicId: queueEntryData.clinicId,
+  patientName: queueEntryData.patientName,
+  reason: queueEntryData.reason,
+  priority: queueEntryData.priority,
+  slotId: queueEntryData.slotId,
+  contactInfo: queueEntryData.contactInfo ?? undefined,
+  notes: queueEntryData.notes ?? undefined,
+  issuedBy: req.user!.email ?? "system",   // REQUIRED by repository
+});
+
+
+// Add fields NOT part of CreateWalkInDTO
+queueEntry.sourceType = "APPOINTMENT";
+queueEntry.appointmentId = appointmentId;
+
+    // 5. Broadcast websocket: QUEUE_ENTRY_CREATED
+    req.app.get("websocketManager").broadcastToClinic(appointment.clinicId, {
+      type: "QUEUE_ENTRY_CREATED",
+      payload: queueEntry,
+    });
+
+    // 6. Response includes both appointment + queue entry
+    return res.status(200).json({
+      appointment: checkedIn,
+      queueEntry,
+    });
+
+  } catch (err: any) {
+    console.error("Check-in failed:", err);
+    return res.status(500).json({ message: "Failed to check in", error: err.message });
+  }
+}
+
+public async checkIn(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return this.sendUnauthorized(res);
+    }
+
+    const appointmentId = req.params.id;
+    const result = await this.appointmentService.checkIn(
+      appointmentId,
+      req.user
+    );
+
+    return this.sendSuccess(res, result);
+  } catch (error) {
+    return this.sendError(res, error as Error);
+  }
+}
+
+
 
   public async setWaitTime(req: Request, res: Response): Promise<Response> {
     try {

@@ -2,8 +2,6 @@ import type { AppointmentStatus } from '@walkinwatch/common/types';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
 
-
-
 import { AppointmentController } from '../controllers/appointmentController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { appointmentSchemas, validate } from '../middleware/validation';
@@ -354,12 +352,15 @@ export class AppointmentRoutes {
       validate(appointmentSchemas.statusUpdate),
       this.appointmentController.updateStatus.bind(this.appointmentController),
     );
-
+    /**
+     * CHECK-IN → Create unified queue entry (WalkInDocument)
+     */
     this.router.post(
       '/:id/check-in',
       validate(appointmentSchemas.getById),
-      withStatus('CHECKED_IN'),
+      this.appointmentController.checkIn.bind(this.appointmentController),
     );
+
     this.router.post(
       '/:id/start-service',
       validate(appointmentSchemas.getById),

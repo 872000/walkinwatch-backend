@@ -1105,9 +1105,15 @@ import type {
 import type { Collection, Db } from 'mongodb';
 import { ObjectId } from 'mongodb';
 
+import { tokenFlowHub } from '../realtime/tokenFlowHub';
+
 interface WalkInDocument extends Omit<WalkInTicketDTO, 'id'> {
   id?: string;
   _id?: ObjectId;
+
+   // NEW (required for Step 1)
+  sourceType: 'WALK_IN' | 'APPOINTMENT';
+  appointmentId?: string;
 
   // internal-only fields
   isRemoved?: boolean;
@@ -1129,6 +1135,21 @@ interface WalkInDocument extends Omit<WalkInTicketDTO, 'id'> {
   }[];
 }
 
+type CreateQueueEntryDTO =
+  | (CreateWalkInDTO & { issuedBy: string })
+  | {
+      issuedBy: string;
+      sourceType: "APPOINTMENT";
+      appointmentId: string;
+      clinicId: string;
+      patientName: string;
+      reason: string;
+      priority?: WalkInPriority;
+      slotId: string;
+      contactInfo?: string;
+      notes?: string;
+    };
+
 const mapTicket = (doc: WalkInDocument): WalkInTicketDTO => ({
   id: doc._id?.toHexString() ?? doc.id ?? '',
 
@@ -1142,6 +1163,10 @@ const mapTicket = (doc: WalkInDocument): WalkInTicketDTO => ({
   issuedAt: doc.issuedAt,
 
   slotId: doc.slotId,
+
+   // 🔥 NEW
+  sourceType: doc.sourceType,
+  appointmentId: doc.appointmentId,
 
   contactInfo: doc.contactInfo,
   notes: doc.notes,
@@ -1247,60 +1272,139 @@ export class WalkInRepository {
     return list.map(mapTicket);
   }
 
-  /** ✅ Create new ticket (ensuring it has a slotId) */
-  async create(
-    data: CreateWalkInDTO & { issuedBy: string },
-  ): Promise<WalkInTicketDTO> {
-    const now = new Date();
+  async create(data: any): Promise<WalkInTicketDTO> {
+  const now = new Date();
 
-    const tokenNumber = await this.nextTokenNumber(data.clinicId);
-    const priority = data.priority ?? 'STANDARD';
+  const tokenNumber = await this.nextTokenNumber(data.clinicId);
+  const priority = data.priority ?? "STANDARD";
 
-    // 1) decide slotId
-    let slotId: string | null = data.slotId ?? null;
+  // 1) resolve slotId
+  let slotId: string | null = data.slotId ?? null;
 
+  if (!slotId) {
+    slotId = await this.pickNextAvailableSlot(data.clinicId);
     if (!slotId) {
-      slotId = await this.pickNextAvailableSlot(data.clinicId);
-      if (!slotId) {
-        throw new Error('No available time slots for this clinic.');
-      }
+      throw new Error("No available time slots for this clinic.");
     }
-
-    // 2) build document
-    const doc: WalkInDocument = {
-      clinicId: data.clinicId,
-      patientName: data.patientName,
-      reason: data.reason,
-      status: 'WAITING',
-      priority,
-      tokenNumber,
-      token: this.formatToken(tokenNumber),
-      issuedAt: now,
-
-      contactInfo: data.contactInfo,
-      notes: data.notes,
-
-     slotId: slotId,
-
-      createdAt: now,
-      updatedAt: now,
-
-      isRemoved: false,
-      priorityRank: this.rank(priority),
-      statusHistory: [
-        {
-          from: 'WAITING',
-          to: 'WAITING',
-          changedAt: now,
-        },
-      ],
-    };
-
-    const res = await this.collection.insertOne(doc);
-    const saved = await this.collection.findOne({ _id: res.insertedId });
-
-    return mapTicket(saved as WalkInDocument);
   }
+
+  // 2) document
+  const doc: WalkInDocument = {
+    clinicId: data.clinicId,
+    patientName: data.patientName,
+    reason: data.reason,
+    status: "WAITING",
+    priority,
+    tokenNumber,
+    token: this.formatToken(tokenNumber),
+    issuedAt: now,
+
+    // 🔥 Supports both WALK_IN + APPOINTMENT
+    sourceType: data.sourceType ?? "WALK_IN",
+    appointmentId: data.appointmentId ?? undefined,
+
+    contactInfo: data.contactInfo,
+    notes: data.notes,
+
+    slotId: slotId,
+
+    createdAt: now,
+    updatedAt: now,
+
+    isRemoved: false,
+    priorityRank: this.rank(priority),
+    statusHistory: [
+      {
+        from: "WAITING",
+        to: "WAITING",
+        changedAt: now,
+      },
+    ],
+  };
+
+  const res = await this.collection.insertOne(doc);
+  const saved = await this.collection.findOne({ _id: res.insertedId });
+
+  // return mapTicket(saved as WalkInDocument);
+  const ticket = mapTicket(saved as WalkInDocument);
+
+      // 🔥 Broadcast new token created
+      tokenFlowHub.broadcast({
+        type: 'TOKEN_CREATED',
+        clinicId: ticket.clinicId,
+        payload: ticket,
+      });
+
+      return ticket;
+
+}
+
+  
+  // /** ✅ Create new ticket (ensuring it has a slotId) */
+  // async create(
+  //   data: CreateWalkInDTO & { issuedBy: string },
+  // ): Promise<WalkInTicketDTO> {
+  //   const now = new Date();
+
+  //   const tokenNumber = await this.nextTokenNumber(data.clinicId);
+  //   const priority = data.priority ?? 'STANDARD';
+
+  //   // 1) decide slotId
+  //   let slotId: string | null = data.slotId ?? null;
+
+  //   if (!slotId) {
+  //     slotId = await this.pickNextAvailableSlot(data.clinicId);
+  //     if (!slotId) {
+  //       throw new Error('No available time slots for this clinic.');
+  //     }
+  //   }
+
+  //   // 2) build document
+  //   const doc: WalkInDocument = {
+  //     clinicId: data.clinicId,
+  //     patientName: data.patientName,
+  //     reason: data.reason,
+  //     status: 'WAITING',
+  //     priority,
+  //     tokenNumber,
+  //     token: this.formatToken(tokenNumber),
+  //     issuedAt: now,
+  //     // 🔥 SUPPORT BOTH WALK-IN & APPOINTMENT
+  //       sourceType: data.sourceType ?? 'WALK_IN',
+  //       appointmentId: data.appointmentId ?? undefined,
+
+  //       contactInfo: data.contactInfo,
+  //       notes: data.notes,
+
+  //       slotId: slotId,
+
+
+  //     // contactInfo: data.contactInfo,
+  //     // notes: data.notes,
+
+  //   //  slotId: slotId,
+
+  //     createdAt: now,
+  //     updatedAt: now,
+   
+  //     // appointmentId: undefined,
+
+  //     isRemoved: false,
+  //     priorityRank: this.rank(priority),
+  //     statusHistory: [
+  //       {
+  //         from: 'WAITING',
+  //         to: 'WAITING',
+  //         changedAt: now,
+  //       },
+  //     ],
+  //   };
+
+  //   const res = await this.collection.insertOne(doc);
+  //   const saved = await this.collection.findOne({ _id: res.insertedId });
+
+  //   return mapTicket(saved as WalkInDocument);
+  // }
 
   /** ✅ Update status + free slot for cancelled / no-show */
   async updateStatus(
@@ -1360,6 +1464,13 @@ export class WalkInRepository {
     const updatedDoc = (res as any).value ?? null;
     if (!updatedDoc) return null;
 
+        // 🔥 BROADCAST a real-time update for all clients
+      tokenFlowHub.broadcast({
+        type: 'TOKEN_UPDATED',
+        clinicId: updatedDoc.clinicId,
+        payload: mapTicket(updatedDoc),
+      });
+
     // Free the clinic slot on CANCELLED or NO_SHOW
     if ((next === 'CANCELLED' || next === 'NO_SHOW') && current.slotId) {
       const pieces = splitSlotId(current.slotId);
@@ -1377,8 +1488,14 @@ export class WalkInRepository {
         );
       }
     }
-
     return mapTicket(updatedDoc);
+  }
+
+  /** Get a single ticket by ID (non-removed) */
+  async findById(id: string): Promise<WalkInTicketDTO | null> {
+    const _id = new ObjectId(id);
+    const doc = await this.collection.findOne({ _id, isRemoved: { $ne: true } });
+    return doc ? mapTicket(doc) : null;
   }
 
   /** ✅ Soft remove (hide from active queue) */
@@ -1391,4 +1508,14 @@ export class WalkInRepository {
     const updatedDoc = (res as any).value ?? null;
     return !!updatedDoc;
   }
+
+      async updateFlags(id: string, flags: Partial<{ 
+          notifiedNearFront: boolean;
+          notifiedReady: boolean;
+        }>) {
+          await this.collection.updateOne(
+            { id },
+            { $set: flags }
+          );
+        }
 }

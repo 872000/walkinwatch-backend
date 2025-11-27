@@ -768,6 +768,7 @@ import cors from 'cors';
 import express from 'express';
 import type { Db } from 'mongodb';
 import swaggerUi from 'swagger-ui-express';
+import "./realtime/tokenFlowHub"; 
 
 import { AnalyticsController } from './controllers/analyticsController';
 import { ClinicController } from './controllers/clinicController';
@@ -833,42 +834,90 @@ class App {
   private emailService: EmailService;
 
   constructor(envConfig: EnvConfig, db: Db) {
-    this.logger = new Logger('output/app.log', ['App'], process.env.NODE_ENV !== 'production' || false);
-    this.envConfig = envConfig;
-    this.db = db;
+  this.logger = new Logger(
+    'output/app.log',
+    ['App'],
+    process.env.NODE_ENV !== 'production' || false
+  );
 
-    // Initialize
-    this.userRepository = new UserRepository(this.db);
-    this.authService = new AuthService(this.db);
-    this.expressApp = express();
+  this.envConfig = envConfig;
+  this.db = db;
 
-    this.appointmentRepository = new AppointmentRepository(this.db);
-    this.clinicRepository = new ClinicRepository(this.db);
-    this.walkInRepository = new WalkInRepository(this.db);
-    this.waitTimeRepository = new WaitTimeRepository(this.db);
+  // -------------------------------------
+  // REPOSITORIES
+  // -------------------------------------
+  this.userRepository = new UserRepository(this.db);
+  this.appointmentRepository = new AppointmentRepository(this.db);
+  this.clinicRepository = new ClinicRepository(this.db);
+  this.walkInRepository = new WalkInRepository(this.db);
+  this.waitTimeRepository = new WaitTimeRepository(this.db);
+  this.llmLogRepository = new LlmLogRepository(this.db);
 
-    this.clinicService = new ClinicService(
-      this.clinicRepository,
-      this.appointmentRepository,
-      envConfig.appointments.maxDaysInAdvance
+  // -------------------------------------
+  // AUTH SERVICE
+  // -------------------------------------
+  this.authService = new AuthService(this.db);
+
+  // -------------------------------------
+  // EXPRESS APP
+  // -------------------------------------
+  this.expressApp = express();
+
+  // -------------------------------------
+  // SERVICES THAT DO NOT NEED WS YET
+  // -------------------------------------
+  this.clinicService = new ClinicService(
+    this.clinicRepository,
+    this.appointmentRepository,
+    envConfig.appointments.maxDaysInAdvance
+  );
+
+    // -------------------------------------
+  // CREATE WEBSOCKET MANAGER FIRST
+  // (USED BY APPOINTMENTS + WALK-INS)
+  // -------------------------------------
+  this.websocketManager = new WebSocketManager(
+    this.authService,
+    this.clinicService,
+    envConfig
+  );
+
+  // this.waitTimeService = new WaitTimeService(this.waitTimeRepository);
+      this.waitTimeService = new WaitTimeService(
+      this.waitTimeRepository,
+      this.websocketManager
     );
-    this.walkInService = new WalkInService(this.walkInRepository);
-    this.waitTimeService = new WaitTimeService(this.waitTimeRepository);
-    this.analyticsService = new AnalyticsService(this.appointmentRepository);
-    this.llmLogRepository = new LlmLogRepository(this.db);
-    this.llmService = new LLMService();
-    this.websocketManager = new WebSocketManager(this.authService, this.clinicService, envConfig);
-    this.emailService = new EmailService(envConfig.email);
-    this.appointmentService = new AppointmentService(
-      this.appointmentRepository,
-      this.clinicService,
-      this.websocketManager,
-      envConfig.appointments.maxDaysInAdvance,
-      this.emailService
-    );
 
-    this.initializeRoutes();
-  }
+  this.analyticsService = new AnalyticsService(this.appointmentRepository);
+  this.llmService = new LLMService();
+  this.emailService = new EmailService(envConfig.email);
+
+  // -------------------------------------
+  // SERVICES THAT DEPEND ON WS
+  // -------------------------------------
+  this.walkInService = new WalkInService(
+    this.walkInRepository,
+    this.websocketManager
+  );
+
+this.appointmentService = new AppointmentService(
+  this.appointmentRepository,                 // AppointmentRepository
+  this.clinicService,                         // ClinicService
+  this.walkInRepository,                      // WalkInRepository
+  this.websocketManager,                      // WebSocketManager
+  undefined,                                  // clinicAvailabilityPublisher
+  envConfig.appointments.maxDaysInAdvance,    // maxDaysInAdvance
+  this.emailService                           // appointmentConfirmationNotifier
+);
+
+
+
+  // -------------------------------------
+  // ROUTES
+  // -------------------------------------
+  this.initializeRoutes();
+}
+
 
   private initializeRoutes(): void {
     const userRoutes = new UserRoutes(this.userRepository, this.authService);

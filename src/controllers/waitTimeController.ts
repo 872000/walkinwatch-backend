@@ -14,6 +14,8 @@ export class WaitTimeController extends BaseController {
     super();
   }
 
+  
+
   public async getSnapshot(req: Request, res: Response): Promise<Response> {
     try {
       if (!req.user) {

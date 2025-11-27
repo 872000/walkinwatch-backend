@@ -265,6 +265,19 @@ export class AppointmentRepository {
 
     return result ? mapAppointment(result) : null;
   }
+    async markCheckedIn(id: string) {
+    return this.collection.findOneAndUpdate(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          status: "CHECKED_IN",
+          checkedInAt: new Date(),
+        },
+      },
+      { returnDocument: "after" }
+    );
+  }
+
 
   public async delete(id: string): Promise<boolean> {
     const result = await this.collection.deleteOne({ _id: new ObjectId(id) });

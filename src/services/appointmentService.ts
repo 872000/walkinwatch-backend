@@ -7,10 +7,12 @@ import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
 import type { AppointmentRepository } from '../repositories/appointmentRepository';
 import { logWarn } from '../utils/logger';
-
 import type { ClinicService } from './clinicService';
 import type { AppointmentConfirmationPayload } from './notifications/emailService';
-
+import type { WalkInPriority } from '@walkinwatch/common/types';
+import { WalkInRepository } from '../repositories/walkInRepository';
+import WebSocketManager from '../websockets/websocketManager';
+import { tokenFlowHub } from '../realtime/tokenFlowHub';
 const MANAGE_ROLES = ['ADMIN', 'STAFF'];
 const DUPLICATE_APPOINTMENT_MESSAGE = 'You already have an active appointment at this time.';
 const SLOT_UNAVAILABLE_MESSAGE = 'Selected time slot is no longer available.';
@@ -27,6 +29,8 @@ export class AppointmentService {
   constructor(
     private appointmentRepository: AppointmentRepository,
     private clinicService: ClinicService,
+    private walkInRepository: WalkInRepository,
+    private websocketManager: WebSocketManager,
     private clinicAvailabilityPublisher?: ClinicAvailabilityPublisher,
     maxDaysInAdvance?: number,
     private appointmentConfirmationNotifier?: AppointmentConfirmationNotifier,
@@ -44,6 +48,17 @@ export class AppointmentService {
     return user.roles?.some((role) => MANAGE_ROLES.includes(role.toUpperCase())) ?? false;
   }
 
+  private broadcast(appointment: any) {
+  try {
+    this.websocketManager?.broadcastToClinic(appointment.clinicId, {
+      type: 'APPOINTMENT_UPDATED',
+      payload: appointment,
+    });
+  } catch (err) {
+    console.error('WS broadcast failed:', err);
+  }
+}
+
   private parseStartTime(startTime: string | Date): Date {
     const parsed = startTime instanceof Date ? startTime : new Date(startTime);
     if (Number.isNaN(parsed.getTime())) {
@@ -51,6 +66,18 @@ export class AppointmentService {
     }
     return parsed;
   }
+
+  private broadcastAppointment(appointment: AppointmentDTO) {
+  try {
+    this.websocketManager?.broadcastToClinic(appointment.clinicId, {
+      type: "APPOINTMENT_UPDATED",
+      payload: appointment
+    });
+  } catch (err) {
+    console.error("WS broadcast failed:", err);
+  }
+}
+
 
   private ensureFuture(startTime: string | Date) {
     const parsed = this.parseStartTime(startTime);
@@ -165,7 +192,10 @@ export class AppointmentService {
 
     void this.sendAppointmentConfirmation(normalizedAppointment, clinicDetails, user, data);
 
+    // return normalizedAppointment;
+    this.broadcastAppointment(normalizedAppointment);
     return normalizedAppointment;
+
   }
 
   public async getClinicAppointments(clinicId: string | undefined, user: UserDTO): Promise<AppointmentDTO[]> {
@@ -281,10 +311,14 @@ export class AppointmentService {
 
       if (updatedAppointment) {
         this.publishAvailabilityChange(updatedAppointment.clinicId);
+        this.broadcastAppointment(updatedAppointment);
         if (updatedAppointment.clinicId !== appointment.clinicId) {
           this.publishAvailabilityChange(appointment.clinicId);
+
+          this.broadcastAppointment(updatedAppointment);
         }
       }
+      
 
       return updatedAppointment;
     } catch (error) {
@@ -342,6 +376,51 @@ export class AppointmentService {
     }
 
     return updatedAppointment;
+  }
+
+  public async checkIn(appointmentId: string, user: UserDTO) {
+    // 1️⃣ Load + permission check (reuses existing logic)
+    const appointment = await this.getById(appointmentId, user);
+    if (!appointment) {
+      throw new Error('Appointment not found');
+    }
+
+    // 2️⃣ Mark appointment as CHECKED_IN using your existing status pipeline
+    const checkedIn = await this.updateStatus(appointmentId, 'CHECKED_IN', user);
+    if (!checkedIn) {
+      throw new Error('Failed to update appointment status');
+    }
+
+    // 3️⃣ Build queue entry for unified queue
+    const queuePayload = {
+      clinicId: checkedIn.clinicId,
+      patientName: checkedIn.patientName ?? (user.name ?? 'Appointment Patient'),
+      reason: checkedIn.reasonCode ?? 'Appointment',
+      priority: 'STANDARD' as WalkInPriority,
+      slotId: new Date(checkedIn.startTime).toISOString(),
+      contactInfo: checkedIn.contactInfo ?? user.email ?? undefined,
+      notes: checkedIn.notes ?? undefined,
+      issuedBy: user.email ?? 'system',
+
+      // unified-queue fields
+      sourceType: 'APPOINTMENT' as const,
+      appointmentId: checkedIn.id,
+    };
+
+    const queueEntry = await this.walkInRepository.create(queuePayload);
+
+    // 4️⃣ Real-time broadcast to all connected queue clients
+    tokenFlowHub.broadcast({
+      type: 'TOKEN_CREATED',
+      clinicId: queueEntry.clinicId,
+      payload: queueEntry,
+    });
+
+    // (keep websocketManager around for other flows if needed later)
+    return {
+      appointment: checkedIn,
+      queueEntry,
+    };
   }
 
   public async setWaitTime(
@@ -429,6 +508,8 @@ export class AppointmentService {
 
     return null;
   }
+
+  
 
   private extractEmail(candidate?: string | null): string | null {
     const value = candidate?.trim();
