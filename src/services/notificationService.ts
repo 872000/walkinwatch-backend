@@ -1,36 +1,3 @@
-// import twilio from "twilio";
-
-// export class NotificationService {
-//   private client;
-
-//   constructor() {
-//     this.client = twilio(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
-//   }
-
-//   async sendSMS(to: string, message: string) {
-//     if (!to) return;
-
-//     await this.client.messages.create({
-//       from: process.env.TWILIO_SMS_NUMBER,
-//       to,
-//       body: message,
-//     });
-//   }
-
-//   async sendWhatsApp(to: string, message: string) {
-//     if (!to) return;
-
-//     await this.client.messages.create({
-//       from: "whatsapp:" + process.env.TWILIO_WHATSAPP_NUMBER,
-//       to: "whatsapp:" + to,
-//       body: message,
-//     });
-//   }
-// }
-
-
-//Version #2:
-
 import twilio from "twilio";
 
 export class NotificationService {

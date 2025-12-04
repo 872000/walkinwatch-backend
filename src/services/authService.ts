@@ -1,4 +1,3 @@
-
 import jwt, { SignOptions } from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import type { Db, Collection } from "mongodb";

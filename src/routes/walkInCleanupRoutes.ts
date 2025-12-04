@@ -1,24 +1,3 @@
-// import { Router } from "express";
-// import type { Db } from "mongodb";
-// import { WalkInRepository } from "../repositories/walkInRepository";
-
-// export function WalkInCleanupRoutes(db: Db) {
-//   const router = Router();
-//   const repo = new WalkInRepository(db);
-
-//   router.delete("/cleanup", async (req, res) => {
-//     try {
-//       const count = await repo.cleanupOldWalkIns(10);
-//       return res.json({ removed: count });
-//     } catch (err: any) {
-//       console.error("Cleanup failed:", err);
-//       return res.status(500).json({ error: err.message });
-//     }
-//   });
-
-//   return router;
-// }
-
 import { Router } from "express";
 import type { Db } from "mongodb";
 
