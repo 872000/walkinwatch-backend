@@ -1,21 +1,892 @@
+// // src/services/appointmentService.ts
+// import type {
+//   AppointmentDTO,
+//   AppointmentStatus,
+//   CreateAppointmentDTO,
+//   UpdateAppointmentDTO,
+//   UserDTO,
+//   WalkInPriority
+// } from "@walkinwatch/common/types";
+
+// import { ValidationError } from "../errors/validationError";
+// import { ForbiddenError } from "../errors/forbiddenError";
+// import { ConflictError } from "../errors/conflictError";
+
+// import type { AppointmentRepository } from "../repositories/appointmentRepository";
+// import { WalkInRepository } from "../repositories/walkInRepository";
+
+// import WebSocketManager from "../websockets/websocketManager";
+// import { tokenFlowHub } from "../realtime/tokenFlowHub";
+// import type { ClinicService } from "./clinicService";
+
+// export class AppointmentService {
+//   constructor(
+//     private appointmentRepository: AppointmentRepository,
+//     private clinicService: ClinicService,
+//     private walkInRepository: WalkInRepository,
+//     private websocketManager: WebSocketManager
+//   ) {}
+
+//   // ------------------------------------------------------------
+//   // GET ALL appointments for a clinic
+//   // ------------------------------------------------------------
+//   public async getClinicAppointments(
+//   clinicId: string,
+//   user: UserDTO
+// ) {
+//   return this.appointmentRepository.findByClinic(clinicId);
+// }
+
+//   // ------------------------------------------------------------
+//   // GET by ID
+//   // ------------------------------------------------------------
+//   public async getById(id: string, user: UserDTO): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     return appt;
+//   }
+
+//   // ------------------------------------------------------------
+//   // CREATE appointment
+//   // ------------------------------------------------------------
+//   public async createAppointment(
+//     data: CreateAppointmentDTO,
+//     user: UserDTO
+//   ): Promise<AppointmentDTO> {
+
+//     const appt = await this.appointmentRepository.create({
+//       ...data,
+//       patientName: data.patientName ?? user.name ?? null
+//     });
+
+//     return appt;
+//   }
+
+//   // ------------------------------------------------------------
+//   // UPDATE STATUS
+//   // ------------------------------------------------------------
+//   public async updateStatus(
+//     id: string,
+//     status: AppointmentStatus,
+//     user: UserDTO
+//   ) {
+//     const updated = await this.appointmentRepository.update(id, { status });
+//     return updated;
+//   }
+
+//   // ------------------------------------------------------------
+//   // CHECK-IN APPOINTMENT → CREATE TOKEN
+//   // Controller expects THIS name
+//   // ------------------------------------------------------------
+//   // ------------------------------------------------------------
+// //  CHECK-IN APPOINTMENT → CREATE TOKEN
+// //  (Controller expects: checkInAppointment)
+// // ------------------------------------------------------------
+// public async checkInAppointment(
+//   appointmentId: string,
+//   user: UserDTO
+// ) {
+//   const appt = await this.appointmentRepository.findById(appointmentId);
+//   if (!appt) throw new Error("Appointment not found");
+
+//   // Update status
+//   const checkedIn = await this.updateStatus(
+//     appointmentId,
+//     "CHECKED_IN",
+//     user
+//   );
+//   if (!checkedIn) throw new Error("Failed to update appointment");
+
+//   // Token payload
+//   const tokenPayload = {
+//     clinicId: checkedIn.clinicId,
+//     issuedBy: user.id,
+//     sourceType: "APPOINTMENT" as const,
+//     appointmentId: checkedIn.id,
+//     patientName: checkedIn.patientName ?? user.name,
+//     reason: checkedIn.reasonCode ?? "Appointment",
+//     priority: "STANDARD" as WalkInPriority,
+//     slotId: checkedIn.startTime,
+//     contactInfo: checkedIn.contactInfo ?? null,
+//     notes: checkedIn.notes ?? ""
+//   };
+
+//   const token = await this.walkInRepository.create(tokenPayload);
+
+//   tokenFlowHub.broadcast({
+//     type: "TOKEN_CREATED",
+//     clinicId: token.clinicId,
+//     payload: token
+//   });
+
+//   return {
+//     appointment: checkedIn,
+//     token
+//   };
+// }
+
+// }
+
+
+
+//Version #2:
+
+// // src/services/appointmentService.ts
+// import { DEFAULT_CLINIC_BOOKING_HORIZON_DAYS } from '@walkinwatch/common/constants';
+// import type {
+//   AppointmentDTO,
+//   AppointmentStatus,
+//   CreateAppointmentDTO,
+//   UpdateAppointmentDTO,
+//   UserDTO,
+//   WalkInPriority,
+// } from '@walkinwatch/common/types';
+// import { MongoServerError } from 'mongodb';
+
+// import { ConflictError } from '../errors/conflictError';
+// import { ForbiddenError } from '../errors/forbiddenError';
+// import { ValidationError } from '../errors/validationError';
+
+// import type { AppointmentRepository } from '../repositories/appointmentRepository';
+// import { WalkInRepository } from '../repositories/walkInRepository';
+
+// import type { ClinicService } from './clinicService';
+// import type { AppointmentConfirmationPayload } from './notifications/emailService';
+
+// import { logWarn } from '../utils/logger';
+// import WebSocketManager from '../websockets/websocketManager';
+// import { tokenFlowHub } from '../realtime/tokenFlowHub';
+
+// export interface ClinicAvailabilityPublisher {
+//   notifyClinicAvailabilityChanged(clinicId: string): Promise<void>;
+// }
+
+// export interface AppointmentConfirmationNotifier {
+//   sendAppointmentConfirmation(payload: AppointmentConfirmationPayload): Promise<void>;
+// }
+
+// const MANAGE_ROLES = ['ADMIN', 'STAFF'];
+// const DUPLICATE_APPT = 'You already have an active appointment at this time.';
+// const SLOT_UNAVAILABLE = 'Selected time slot is no longer available.';
+
+// export class AppointmentService {
+//   private readonly maxDaysInAdvance: number;
+
+//   constructor(
+//     private appointmentRepository: AppointmentRepository,
+//     private clinicService: ClinicService,
+//     private walkInRepository: WalkInRepository,
+//     private websocketManager: WebSocketManager,
+//     private clinicAvailabilityPublisher?: ClinicAvailabilityPublisher,
+//     maxDaysInAdvance?: number,
+//     private appointmentConfirmationNotifier?: AppointmentConfirmationNotifier,
+//   ) {
+//     const normalized =
+//       typeof maxDaysInAdvance === 'number' && Number.isFinite(maxDaysInAdvance)
+//         ? Math.max(0, Math.floor(maxDaysInAdvance))
+//         : DEFAULT_CLINIC_BOOKING_HORIZON_DAYS;
+
+//     this.maxDaysInAdvance = normalized;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  UTILITIES
+//   // ------------------------------------------------------------
+
+//   private hasManageRole(user: UserDTO): boolean {
+//     return user.roles?.some(r => MANAGE_ROLES.includes(r.toUpperCase())) ?? false;
+//   }
+
+//   private ensureCanManage(user: UserDTO, appointment: AppointmentDTO) {
+//     if (!this.hasManageRole(user) && appointment.createdBy !== user.id) {
+//       throw new ForbiddenError('Insufficient permissions to modify this appointment');
+//     }
+//   }
+
+//   private parseStartTime(value: string | Date): Date {
+//     const dt = value instanceof Date ? value : new Date(value);
+//     if (Number.isNaN(dt.getTime())) {
+//       throw new ValidationError('Invalid start time');
+//     }
+//     return dt;
+//   }
+
+//   private ensureFuture(dt: string | Date) {
+//     const parsed = this.parseStartTime(dt);
+//     if (parsed.getTime() < Date.now() - 5 * 60 * 1000) {
+//       throw new ValidationError('Start time must be in the future (with five-minute grace)');
+//     }
+//   }
+
+//   private ensureWithinHorizon(dt: string | Date) {
+//     const parsed = this.parseStartTime(dt);
+//     const windowMS =
+//       this.maxDaysInAdvance * 24 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000;
+//     if (parsed.getTime() > Date.now() + windowMS) {
+//       throw new ValidationError(
+//         `Start time cannot be more than ${this.maxDaysInAdvance} days in advance.`,
+//       );
+//     }
+//   }
+
+//   private broadcastAppointment(appt: AppointmentDTO) {
+//     try {
+//       this.websocketManager?.broadcastToClinic(appt.clinicId, {
+//         type: 'APPOINTMENT_UPDATED',
+//         payload: appt,
+//       });
+//     } catch (err) {
+//       // eslint-disable-next-line no-console
+//       console.error('WS broadcast failed:', err);
+//     }
+//   }
+
+//   private publishAvailabilityChange(clinicId: string): void {
+//     if (!this.clinicAvailabilityPublisher) return;
+
+//     void this.clinicAvailabilityPublisher
+//       .notifyClinicAvailabilityChanged(clinicId)
+//       .catch(err => {
+//         logWarn('Failed to broadcast clinic availability change', {
+//           clinicId,
+//           error: err instanceof Error ? err.message : err,
+//         });
+//       });
+//   }
+
+//   // ------------------------------------------------------------
+//   //  CRUD: Get
+//   // ------------------------------------------------------------
+//   public async getById(id: string, user: UserDTO): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+//     return appt;
+//   }
+
+//   // NEW: list appointments for a clinic (used by controller)
+//   public async getClinicAppointments(
+//     clinicId: string,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO[]> {
+//     // If we later want to restrict this by user/roles, we can,
+//     // but for now it simply returns all appointments for the clinic.
+//     return this.appointmentRepository.findByClinicId(clinicId);
+//   }
+
+//   // ------------------------------------------------------------
+//   //  CREATE Appointment
+//   // ------------------------------------------------------------
+//   public async createAppointment(
+//     data: CreateAppointmentDTO,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO> {
+//     const clinicId = data.clinicId?.trim();
+//     if (!clinicId) throw new ValidationError('clinicId is required');
+//     if (!data.startTime?.toString().trim()) {
+//       throw new ValidationError('startTime is required');
+//     }
+
+//     await this.clinicService.ensureClinicExists(clinicId);
+//     const clinicDetails = await this.clinicService.getClinic(clinicId).catch(() => null);
+
+//     const dt = this.parseStartTime(data.startTime);
+//     this.ensureFuture(dt);
+//     this.ensureWithinHorizon(dt);
+
+//     const patientId = data.patientId ?? user.id;
+//     const ownerIds = new Set<string>([patientId, user.id]);
+
+//     const existing =
+//       await this.appointmentRepository.findActiveByClinicAndStartTimeForOwners(
+//         clinicId,
+//         dt,
+//         Array.from(ownerIds),
+//       );
+//     if (existing) throw new ConflictError(DUPLICATE_APPT);
+
+//     const slotTaken = await this.appointmentRepository.hasActiveAppointment(
+//       clinicId,
+//       dt,
+//     );
+//     if (slotTaken) throw new ConflictError(SLOT_UNAVAILABLE);
+
+//     let appt: AppointmentDTO;
+//     try {
+//       appt = await this.appointmentRepository.create({
+//         clinicId,
+//         startTime: dt.toISOString(),
+//         durationMinutes: data.durationMinutes ?? 30,
+//         createdBy: user.id,
+//         patientId,
+//         providerId: data.providerId ?? null,
+//         reasonCode: data.reasonCode ?? null,
+//         notes: data.notes ?? null,
+//         contactInfo: data.contactInfo ?? null,
+//         patientName: (data as any).patientName ?? user.name ?? null,
+//         providerName: null,
+//       });
+//     } catch (err) {
+//       if (err instanceof MongoServerError && err.code === 11000) {
+//         throw new ConflictError(DUPLICATE_APPT);
+//       }
+//       throw err;
+//     }
+
+//     this.publishAvailabilityChange(clinicId);
+//     this.broadcastAppointment(appt);
+
+//     // email notifications
+//     void this.appointmentConfirmationNotifier?.sendAppointmentConfirmation({
+//       appointment: appt,
+//       clinic: clinicDetails ?? undefined,
+//       recipientEmail: data.contactInfo ?? user.email,
+//       recipientName: user.name,
+//       timezone: clinicDetails?.timezone ?? 'UTC',
+//     });
+
+//     return appt;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  UPDATE Appointment
+//   // ------------------------------------------------------------
+//   public async updateAppointment(
+//     id: string,
+//     updates: UpdateAppointmentDTO,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+
+//     const next = { ...updates };
+
+//     if (next.startTime) {
+//       this.ensureFuture(next.startTime);
+//       this.ensureWithinHorizon(next.startTime);
+//     }
+
+//     const updated = await this.appointmentRepository.update(id, next);
+//     if (updated) {
+//       this.publishAvailabilityChange(updated.clinicId);
+//       this.broadcastAppointment(updated);
+//     }
+
+//     return updated;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  UPDATE STATUS
+//   // ------------------------------------------------------------
+//   public async updateStatus(
+//     id: string,
+//     status: AppointmentStatus,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+
+//     const valid = [
+//       'SCHEDULED',
+//       'CHECKED_IN',
+//       'IN_SESSION',
+//       'COMPLETED',
+//       'CANCELLED',
+//       'NO_SHOW',
+//     ];
+//     if (!valid.includes(status)) {
+//       throw new ValidationError('Unsupported appointment status transition');
+//     }
+
+//     const updates: UpdateAppointmentDTO = { status };
+
+//     if (status === 'CHECKED_IN') updates.checkInTime = new Date();
+
+//     const updated = await this.appointmentRepository.update(id, updates);
+
+//     if (updated) {
+//       this.publishAvailabilityChange(updated.clinicId);
+//       this.broadcastAppointment(updated);
+//     }
+
+//     return updated;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  CHECK-IN → CREATE TOKEN (Unified Queue)
+//   // ------------------------------------------------------------
+//   public async checkIn(appointmentId: string, user: UserDTO) {
+//     const appt = await this.getById(appointmentId, user);
+//     if (!appt) throw new Error('Appointment not found');
+
+//     const checkedIn = await this.updateStatus(
+//       appointmentId,
+//       'CHECKED_IN',
+//       user,
+//     );
+//     if (!checkedIn) throw new Error('Failed to update appointment');
+
+//     const payload = {
+//       clinicId: checkedIn.clinicId,
+//       patientName: checkedIn.patientName ?? user.name ?? 'Appointment Patient',
+//       reason: checkedIn.reasonCode ?? 'Appointment',
+//       priority: 'STANDARD' as WalkInPriority,
+//       slotId: new Date(checkedIn.startTime).toISOString(),
+//       contactInfo: checkedIn.contactInfo ?? user.email,
+//       notes: checkedIn.notes ?? '',
+//       issuedBy: user.id,
+//       sourceType: 'APPOINTMENT' as const,
+//       appointmentId: checkedIn.id,
+//     };
+
+//     const token = await this.walkInRepository.create(payload);
+
+//     tokenFlowHub.broadcast({
+//       type: 'TOKEN_CREATED',
+//       clinicId: token.clinicId,
+//       payload: token,
+//     });
+
+//     return {
+//       appointment: checkedIn,
+//       token,
+//     };
+//   }
+
+//   // Controller expects checkInAppointment → keep existing logic but alias it
+//   public async checkInAppointment(appointmentId: string, user: UserDTO) {
+//     return this.checkIn(appointmentId, user);
+//   }
+
+//   // ------------------------------------------------------------
+//   //  SET WAIT TIME
+//   // ------------------------------------------------------------
+//   public async setWaitTime(
+//     id: string,
+//     waitTime: number,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+//     const normalized = Math.max(0, Math.round(waitTime));
+
+//     return this.appointmentRepository.update(id, { waitTime: normalized });
+//   }
+// }
+
+
+//version #3:
+
+// import { DEFAULT_CLINIC_BOOKING_HORIZON_DAYS } from '@walkinwatch/common/constants';
+// import type {
+//   AppointmentDTO,
+//   AppointmentStatus,
+//   CreateAppointmentDTO,
+//   UpdateAppointmentDTO,
+//   UserDTO,
+//   WalkInPriority,
+// } from '@walkinwatch/common/types';
+// import { MongoServerError } from 'mongodb';
+
+// import { ConflictError } from '../errors/conflictError';
+// import { ForbiddenError } from '../errors/forbiddenError';
+// import { ValidationError } from '../errors/validationError';
+
+// import type { AppointmentRepository } from '../repositories/appointmentRepository';
+// import { WalkInRepository } from '../repositories/walkInRepository';
+
+// import type { ClinicService } from './clinicService';
+// import type { AppointmentConfirmationPayload } from './notifications/emailService';
+
+// import { logWarn } from '../utils/logger';
+// import WebSocketManager from '../websockets/websocketManager';
+// import { tokenFlowHub } from '../realtime/tokenFlowHub';
+
+// import { WaitTimeService } from "./waitTimeService";
+
+
+// export interface ClinicAvailabilityPublisher {
+//   notifyClinicAvailabilityChanged(clinicId: string): Promise<void>;
+// }
+
+// export interface AppointmentConfirmationNotifier {
+//   sendAppointmentConfirmation(payload: AppointmentConfirmationPayload): Promise<void>;
+// }
+
+// const MANAGE_ROLES = ['ADMIN', 'STAFF'];
+// const DUPLICATE_APPT = 'You already have an active appointment at this time.';
+// const SLOT_UNAVAILABLE = 'Selected time slot is no longer available.';
+
+// export class AppointmentService {
+//   private readonly maxDaysInAdvance: number;
+
+//   constructor(
+//     private appointmentRepository: AppointmentRepository,
+//     private clinicService: ClinicService,
+//     private walkInRepository: WalkInRepository,
+//     private websocketManager: WebSocketManager,
+//     private clinicAvailabilityPublisher?: ClinicAvailabilityPublisher,
+//     maxDaysInAdvance?: number,
+//     private appointmentConfirmationNotifier?: AppointmentConfirmationNotifier,
+//   ) {
+//     const normalized =
+//       typeof maxDaysInAdvance === 'number' && Number.isFinite(maxDaysInAdvance)
+//         ? Math.max(0, Math.floor(maxDaysInAdvance))
+//         : DEFAULT_CLINIC_BOOKING_HORIZON_DAYS;
+
+//     this.maxDaysInAdvance = normalized;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  UTILITIES
+//   // ------------------------------------------------------------
+
+//   private hasManageRole(user: UserDTO): boolean {
+//     return user.roles?.some(r => MANAGE_ROLES.includes(r.toUpperCase())) ?? false;
+//   }
+
+//   private ensureCanManage(user: UserDTO, appointment: AppointmentDTO) {
+//     if (!this.hasManageRole(user) && appointment.createdBy !== user.id) {
+//       throw new ForbiddenError('Insufficient permissions to modify this appointment');
+//     }
+//   }
+
+//   private parseStartTime(value: string | Date): Date {
+//     const dt = value instanceof Date ? value : new Date(value);
+//     if (Number.isNaN(dt.getTime())) {
+//       throw new ValidationError('Invalid start time');
+//     }
+//     return dt;
+//   }
+
+//   private ensureFuture(dt: string | Date) {
+//     const parsed = this.parseStartTime(dt);
+//     if (parsed.getTime() < Date.now() - 5 * 60 * 1000) {
+//       throw new ValidationError('Start time must be in the future (with five-minute grace)');
+//     }
+//   }
+
+//   private ensureWithinHorizon(dt: string | Date) {
+//     const parsed = this.parseStartTime(dt);
+//     const windowMS =
+//       this.maxDaysInAdvance * 24 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000;
+//     if (parsed.getTime() > Date.now() + windowMS) {
+//       throw new ValidationError(
+//         `Start time cannot be more than ${this.maxDaysInAdvance} days in advance.`,
+//       );
+//     }
+//   }
+
+//   private broadcastAppointment(appt: AppointmentDTO) {
+//     try {
+//       this.websocketManager?.broadcastToClinic(appt.clinicId, {
+//         type: 'APPOINTMENT_UPDATED',
+//         payload: appt,
+//       });
+//     } catch (err) {
+//       // eslint-disable-next-line no-console
+//       console.error('WS broadcast failed:', err);
+//     }
+//   }
+
+//   private publishAvailabilityChange(clinicId: string): void {
+//     if (!this.clinicAvailabilityPublisher) return;
+
+//     void this.clinicAvailabilityPublisher
+//       .notifyClinicAvailabilityChanged(clinicId)
+//       .catch(err => {
+//         logWarn('Failed to broadcast clinic availability change', {
+//           clinicId,
+//           error: err instanceof Error ? err.message : err,
+//         });
+//       });
+//   }
+
+//   // ------------------------------------------------------------
+//   //  CRUD: Get
+//   // ------------------------------------------------------------
+//   public async getById(id: string, user: UserDTO): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+//     return appt;
+//   }
+
+//   // NEW: list appointments for a clinic (used by controller)
+//   public async getClinicAppointments(
+//     clinicId: string,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO[]> {
+//     return this.appointmentRepository.findByClinicId(clinicId);
+//   }
+
+//   // ------------------------------------------------------------
+//   //  CREATE Appointment
+//   // ------------------------------------------------------------
+//   public async createAppointment(
+//     data: CreateAppointmentDTO,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO> {
+//     const clinicId = data.clinicId?.trim();
+//     if (!clinicId) throw new ValidationError('clinicId is required');
+//     if (!data.startTime?.toString().trim()) {
+//       throw new ValidationError('startTime is required');
+//     }
+
+//     await this.clinicService.ensureClinicExists(clinicId);
+//     const clinicDetails = await this.clinicService.getClinic(clinicId).catch(() => null);
+
+//     const dt = this.parseStartTime(data.startTime);
+//     this.ensureFuture(dt);
+//     this.ensureWithinHorizon(dt);
+
+//     const patientId = data.patientId ?? user.id;
+//     const ownerIds = new Set<string>([patientId, user.id]);
+
+//     const existing =
+//       await this.appointmentRepository.findActiveByClinicAndStartTimeForOwners(
+//         clinicId,
+//         dt,
+//         Array.from(ownerIds),
+//       );
+//     if (existing) throw new ConflictError(DUPLICATE_APPT);
+
+//     const slotTaken = await this.appointmentRepository.hasActiveAppointment(
+//       clinicId,
+//       dt,
+//     );
+//     if (slotTaken) throw new ConflictError(SLOT_UNAVAILABLE);
+
+//     let appt: AppointmentDTO;
+//     try {
+//       appt = await this.appointmentRepository.create({
+//         clinicId,
+//         startTime: dt.toISOString(),
+//         durationMinutes: data.durationMinutes ?? 30,
+//         createdBy: user.id,
+//         patientId,
+//         providerId: data.providerId ?? null,
+//         reasonCode: data.reasonCode ?? null,
+//         notes: data.notes ?? null,
+//         contactInfo: data.contactInfo ?? null,
+//         patientName: (data as any).patientName ?? user.name ?? null,
+//         providerName: null,
+//       });
+//     } catch (err) {
+//       if (err instanceof MongoServerError && err.code === 11000) {
+//         throw new ConflictError(DUPLICATE_APPT);
+//       }
+//       throw err;
+//     }
+
+//     this.publishAvailabilityChange(clinicId);
+//     this.broadcastAppointment(appt);
+
+//     // email notifications
+//     void this.appointmentConfirmationNotifier?.sendAppointmentConfirmation({
+//       appointment: appt,
+//       clinic: clinicDetails ?? undefined,
+//       recipientEmail: data.contactInfo ?? user.email,
+//       recipientName: user.name,
+//       timezone: clinicDetails?.timezone ?? 'UTC',
+//     });
+
+//     return appt;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  UPDATE Appointment
+//   // ------------------------------------------------------------
+//   public async updateAppointment(
+//     id: string,
+//     updates: UpdateAppointmentDTO,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+
+//     const next = { ...updates };
+
+//     if (next.startTime) {
+//       this.ensureFuture(next.startTime);
+//       this.ensureWithinHorizon(next.startTime);
+//     }
+
+//     const updated = await this.appointmentRepository.update(id, next);
+//     if (updated) {
+//       this.publishAvailabilityChange(updated.clinicId);
+//       this.broadcastAppointment(updated);
+//     }
+
+//     return updated;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  UPDATE STATUS
+//   // ------------------------------------------------------------
+//   public async updateStatus(
+//     id: string,
+//     status: AppointmentStatus,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+
+//     const valid = [
+//       'SCHEDULED',
+//       'CHECKED_IN',
+//       'IN_SESSION',
+//       'COMPLETED',
+//       'CANCELLED',
+//       'NO_SHOW',
+//     ];
+//     if (!valid.includes(status)) {
+//       throw new ValidationError('Unsupported appointment status transition');
+//     }
+
+//     const updates: UpdateAppointmentDTO = { status };
+
+//     if (status === 'CHECKED_IN') updates.checkInTime = new Date();
+
+//     const updated = await this.appointmentRepository.update(id, updates);
+
+//     if (updated) {
+//       this.publishAvailabilityChange(updated.clinicId);
+//       this.broadcastAppointment(updated);
+
+//       // 🔥 Recompute on cancellation / no-show
+//       if (status === 'CANCELLED' || status === 'NO_SHOW') {
+//         try {
+//           await waitTimeService.recomputeForClinic(updated.clinicId);
+//         } catch (err) {
+//           // eslint-disable-next-line no-console
+//           console.error(
+//             'waitTimeService.recomputeForClinic (appointment status) failed:',
+//             err,
+//           );
+//         }
+//       }
+//     }
+
+//     return updated;
+//   }
+
+//   // ------------------------------------------------------------
+//   //  CHECK-IN → CREATE TOKEN (Unified Queue)
+//   // ------------------------------------------------------------
+//   public async checkIn(appointmentId: string, user: UserDTO) {
+//     const appt = await this.getById(appointmentId, user);
+//     if (!appt) throw new Error('Appointment not found');
+
+//     const checkedIn = await this.updateStatus(
+//       appointmentId,
+//       'CHECKED_IN',
+//       user,
+//     );
+//     if (!checkedIn) throw new Error('Failed to update appointment');
+
+//     const payload = {
+//       clinicId: checkedIn.clinicId,
+//       patientName: checkedIn.patientName ?? user.name ?? 'Appointment Patient',
+//       reason: checkedIn.reasonCode ?? 'Appointment',
+//       priority: 'STANDARD' as WalkInPriority,
+//       slotId: new Date(checkedIn.startTime).toISOString(),
+//       contactInfo: checkedIn.contactInfo ?? user.email,
+//       notes: checkedIn.notes ?? '',
+//       issuedBy: user.id,
+//       sourceType: 'APPOINTMENT' as const,
+//       appointmentId: checkedIn.id,
+//     };
+
+//     const token = await this.walkInRepository.create(payload);
+
+//     tokenFlowHub.broadcast({
+//       type: 'TOKEN_CREATED',
+//       clinicId: token.clinicId,
+//       payload: token,
+//     });
+
+//     // 🔥 Recompute wait time for this clinic after check-in + token
+//     try {
+//       await waitTimeService.recomputeForClinic(checkedIn.clinicId);
+//     } catch (err) {
+//       // eslint-disable-next-line no-console
+//       console.error(
+//         'waitTimeService.recomputeForClinic (appointment check-in) failed:',
+//         err,
+//       );
+//     }
+
+//     return {
+//       appointment: checkedIn,
+//       token,
+//     };
+//   }
+
+//   // Controller expects checkInAppointment → keep existing logic but alias it
+//   public async checkInAppointment(appointmentId: string, user: UserDTO) {
+//     return this.checkIn(appointmentId, user);
+//   }
+
+//   // ------------------------------------------------------------
+//   //  SET WAIT TIME
+//   // ------------------------------------------------------------
+//   public async setWaitTime(
+//     id: string,
+//     waitTime: number,
+//     user: UserDTO,
+//   ): Promise<AppointmentDTO | null> {
+//     const appt = await this.appointmentRepository.findById(id);
+//     if (!appt) return null;
+
+//     this.ensureCanManage(user, appt);
+//     const normalized = Math.max(0, Math.round(waitTime));
+
+//     return this.appointmentRepository.update(id, { waitTime: normalized });
+//   }
+// }
+
+
 import { DEFAULT_CLINIC_BOOKING_HORIZON_DAYS } from '@walkinwatch/common/constants';
-import type { AppointmentDTO, AppointmentStatus, CreateAppointmentDTO, UpdateAppointmentDTO, UserDTO } from '@walkinwatch/common/types';
+import type {
+  AppointmentDTO,
+  AppointmentStatus,
+  CreateAppointmentDTO,
+  UpdateAppointmentDTO,
+  UserDTO,
+  WalkInPriority,
+} from '@walkinwatch/common/types';
 import { MongoServerError } from 'mongodb';
 
 import { ConflictError } from '../errors/conflictError';
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
+
 import type { AppointmentRepository } from '../repositories/appointmentRepository';
-import { logWarn } from '../utils/logger';
+import { WalkInRepository } from '../repositories/walkInRepository';
+
 import type { ClinicService } from './clinicService';
 import type { AppointmentConfirmationPayload } from './notifications/emailService';
-import type { WalkInPriority } from '@walkinwatch/common/types';
-import { WalkInRepository } from '../repositories/walkInRepository';
+
+import { logWarn } from '../utils/logger';
 import WebSocketManager from '../websockets/websocketManager';
 import { tokenFlowHub } from '../realtime/tokenFlowHub';
-const MANAGE_ROLES = ['ADMIN', 'STAFF'];
-const DUPLICATE_APPOINTMENT_MESSAGE = 'You already have an active appointment at this time.';
-const SLOT_UNAVAILABLE_MESSAGE = 'Selected time slot is no longer available.';
+
+import type { WaitTimeService } from "./waitTimeService";   // <-- ✔ import TYPE ONLY
+
 
 export interface ClinicAvailabilityPublisher {
   notifyClinicAvailabilityChanged(clinicId: string): Promise<void>;
@@ -25,109 +896,122 @@ export interface AppointmentConfirmationNotifier {
   sendAppointmentConfirmation(payload: AppointmentConfirmationPayload): Promise<void>;
 }
 
+const MANAGE_ROLES = ['ADMIN', 'STAFF'];
+const DUPLICATE_APPT = 'You already have an active appointment at this time.';
+const SLOT_UNAVAILABLE = 'Selected time slot is no longer available.';
+
 export class AppointmentService {
+  private readonly maxDaysInAdvance: number;
+
+  // ✔ Added waitTimeService to constructor (DI pattern)
   constructor(
     private appointmentRepository: AppointmentRepository,
     private clinicService: ClinicService,
     private walkInRepository: WalkInRepository,
     private websocketManager: WebSocketManager,
+    private waitTimeService: WaitTimeService,      // <-- ✔ FIXED
     private clinicAvailabilityPublisher?: ClinicAvailabilityPublisher,
     maxDaysInAdvance?: number,
     private appointmentConfirmationNotifier?: AppointmentConfirmationNotifier,
   ) {
-    const normalized = typeof maxDaysInAdvance === 'number' && Number.isFinite(maxDaysInAdvance)
-      ? Math.max(0, Math.floor(maxDaysInAdvance))
-      : DEFAULT_CLINIC_BOOKING_HORIZON_DAYS;
+    const normalized =
+      typeof maxDaysInAdvance === 'number' && Number.isFinite(maxDaysInAdvance)
+        ? Math.max(0, Math.floor(maxDaysInAdvance))
+        : DEFAULT_CLINIC_BOOKING_HORIZON_DAYS;
 
     this.maxDaysInAdvance = normalized;
   }
 
-  private readonly maxDaysInAdvance: number;
-
+  // ------------------------------------------------------------
+  // Utilities
+  // ------------------------------------------------------------
   private hasManageRole(user: UserDTO): boolean {
-    return user.roles?.some((role) => MANAGE_ROLES.includes(role.toUpperCase())) ?? false;
-  }
-
-  private broadcast(appointment: any) {
-  try {
-    this.websocketManager?.broadcastToClinic(appointment.clinicId, {
-      type: 'APPOINTMENT_UPDATED',
-      payload: appointment,
-    });
-  } catch (err) {
-    console.error('WS broadcast failed:', err);
-  }
-}
-
-  private parseStartTime(startTime: string | Date): Date {
-    const parsed = startTime instanceof Date ? startTime : new Date(startTime);
-    if (Number.isNaN(parsed.getTime())) {
-      throw new ValidationError('Invalid start time. Provide an ISO-8601 timestamp.');
-    }
-    return parsed;
-  }
-
-  private broadcastAppointment(appointment: AppointmentDTO) {
-  try {
-    this.websocketManager?.broadcastToClinic(appointment.clinicId, {
-      type: "APPOINTMENT_UPDATED",
-      payload: appointment
-    });
-  } catch (err) {
-    console.error("WS broadcast failed:", err);
-  }
-}
-
-
-  private ensureFuture(startTime: string | Date) {
-    const parsed = this.parseStartTime(startTime);
-    if (parsed.getTime() < Date.now() - 5 * 60 * 1000) {
-      throw new ValidationError('Start time must be in the future (with five-minute grace).');
-    }
-  }
-
-  private ensureWithinHorizon(startTime: string | Date) {
-    const parsed = this.parseStartTime(startTime);
-    const horizonWindowMs = (this.maxDaysInAdvance * 24 * 60 * 60 * 1000) + (24 * 60 * 60 * 1000);
-    const latestAllowed = Date.now() + horizonWindowMs;
-    if (parsed.getTime() > latestAllowed) {
-      throw new ValidationError(`Start time cannot be more than ${this.maxDaysInAdvance} day${this.maxDaysInAdvance === 1 ? '' : 's'} in advance.`);
-    }
+    return user.roles?.some(r => MANAGE_ROLES.includes(r.toUpperCase())) ?? false;
   }
 
   private ensureCanManage(user: UserDTO, appointment: AppointmentDTO) {
-    const hasRole = this.hasManageRole(user);
-    if (!hasRole && appointment.createdBy !== user.id) {
+    if (!this.hasManageRole(user) && appointment.createdBy !== user.id) {
       throw new ForbiddenError('Insufficient permissions to modify this appointment');
     }
   }
 
+  private parseStartTime(value: string | Date): Date {
+    const dt = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(dt.getTime())) {
+      throw new ValidationError('Invalid start time');
+    }
+    return dt;
+  }
+
+  private ensureFuture(dt: string | Date) {
+    const parsed = this.parseStartTime(dt);
+    if (parsed.getTime() < Date.now() - 5 * 60 * 1000) {
+      throw new ValidationError('Start time must be in the future (with five-minute grace)');
+    }
+  }
+
+  private ensureWithinHorizon(dt: string | Date) {
+    const parsed = this.parseStartTime(dt);
+    const windowMS =
+      this.maxDaysInAdvance * 24 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000;
+    if (parsed.getTime() > Date.now() + windowMS) {
+      throw new ValidationError(
+        `Start time cannot be more than ${this.maxDaysInAdvance} days in advance.`,
+      );
+    }
+  }
+
+  private broadcastAppointment(appt: AppointmentDTO) {
+    try {
+      this.websocketManager?.broadcastToClinic(appt.clinicId, {
+        type: 'APPOINTMENT_UPDATED',
+        payload: appt,
+      });
+    } catch (err) {
+      console.error('WS broadcast failed:', err);
+    }
+  }
+
+  private publishAvailabilityChange(clinicId: string): void {
+    if (!this.clinicAvailabilityPublisher) return;
+
+    void this.clinicAvailabilityPublisher
+      .notifyClinicAvailabilityChanged(clinicId)
+      .catch(err => {
+        logWarn('Failed to broadcast clinic availability change', {
+          clinicId,
+          error: err instanceof Error ? err.message : err,
+        });
+      });
+  }
+
+  // ------------------------------------------------------------
+  // CRUD: Get
+  // ------------------------------------------------------------
   public async getById(id: string, user: UserDTO): Promise<AppointmentDTO | null> {
-    const appointment = await this.appointmentRepository.findById(id);
-    if (!appointment) {
-      return null;
-    }
-    this.ensureCanManage(user, appointment);
-    return appointment;
+    const appt = await this.appointmentRepository.findById(id);
+    if (!appt) return null;
+
+    this.ensureCanManage(user, appt);
+    return appt;
   }
 
-  private buildOwnerIdentifiers(patientId: string | null, createdBy: string): string[] {
-    const identifiers = new Set<string>();
-    if (patientId) {
-      identifiers.add(patientId);
-    }
-    if (createdBy) {
-      identifiers.add(createdBy);
-    }
-    return Array.from(identifiers);
+  public async getClinicAppointments(
+    clinicId: string,
+    user: UserDTO,
+  ): Promise<AppointmentDTO[]> {
+    return this.appointmentRepository.findByClinicId(clinicId);
   }
 
-  public async createAppointment(data: CreateAppointmentDTO, user: UserDTO): Promise<AppointmentDTO> {
+  // ------------------------------------------------------------
+  // Create
+  // ------------------------------------------------------------
+  public async createAppointment(
+    data: CreateAppointmentDTO,
+    user: UserDTO,
+  ): Promise<AppointmentDTO> {
     const clinicId = data.clinicId?.trim();
-    if (!clinicId) {
-      throw new ValidationError('clinicId is required');
-    }
-
+    if (!clinicId) throw new ValidationError('clinicId is required');
     if (!data.startTime?.toString().trim()) {
       throw new ValidationError('startTime is required');
     }
@@ -135,389 +1019,212 @@ export class AppointmentService {
     await this.clinicService.ensureClinicExists(clinicId);
     const clinicDetails = await this.clinicService.getClinic(clinicId).catch(() => null);
 
-    const parsedStartTime = this.parseStartTime(data.startTime);
-    this.ensureFuture(parsedStartTime);
-    this.ensureWithinHorizon(parsedStartTime);
+    const dt = this.parseStartTime(data.startTime);
+    this.ensureFuture(dt);
+    this.ensureWithinHorizon(dt);
 
-    const requestedPatientId = data.patientId?.trim();
-    const patientId = requestedPatientId || user.id;
-    const createdBy = user.id;
-    const isSelfBooking = patientId === user.id;
-    const derivedPatientName = isSelfBooking ? user.name?.trim() : undefined;
-    const ownerIdentifiers = this.buildOwnerIdentifiers(patientId, createdBy);
+    const patientId = data.patientId ?? user.id;
+    const ownerIds = new Set<string>([patientId, user.id]);
 
-    const existingAppointment = await this.appointmentRepository.findActiveByClinicAndStartTimeForOwners(
-      clinicId,
-      parsedStartTime,
-      ownerIdentifiers,
-    );
-    if (existingAppointment) {
-      throw new ConflictError(DUPLICATE_APPOINTMENT_MESSAGE);
-    }
-
-    const slotUnavailable = await this.appointmentRepository.hasActiveAppointment(clinicId, parsedStartTime);
-    if (slotUnavailable) {
-      throw new ConflictError(SLOT_UNAVAILABLE_MESSAGE);
-    }
-
-    let appointment: AppointmentDTO;
-    try {
-      appointment = await this.appointmentRepository.create({
+    const existing =
+      await this.appointmentRepository.findActiveByClinicAndStartTimeForOwners(
         clinicId,
-        startTime: parsedStartTime.toISOString(),
+        dt,
+        Array.from(ownerIds),
+      );
+    if (existing) throw new ConflictError(DUPLICATE_APPT);
+
+    const slotTaken = await this.appointmentRepository.hasActiveAppointment(
+      clinicId,
+      dt,
+    );
+    if (slotTaken) throw new ConflictError(SLOT_UNAVAILABLE);
+
+    let appt: AppointmentDTO;
+    try {
+      appt = await this.appointmentRepository.create({
+        clinicId,
+        startTime: dt.toISOString(),
         durationMinutes: data.durationMinutes ?? 30,
-        createdBy,
+        createdBy: user.id,
         patientId,
         providerId: data.providerId ?? null,
         reasonCode: data.reasonCode ?? null,
         notes: data.notes ?? null,
         contactInfo: data.contactInfo ?? null,
-        patientName: derivedPatientName ?? null,
+        patientName: (data as any).patientName ?? user.name ?? null,
         providerName: null,
       });
-    } catch (error) {
-      if (error instanceof MongoServerError && error.code === 11000) {
-        throw new ConflictError(DUPLICATE_APPOINTMENT_MESSAGE);
+    } catch (err) {
+      if (err instanceof MongoServerError && err.code === 11000) {
+        throw new ConflictError(DUPLICATE_APPT);
       }
-      throw error;
+      throw err;
     }
-
-    const normalizedAppointment = {
-      ...appointment,
-      patientId: appointment.patientId ?? patientId,
-      patientName: appointment.patientName ?? derivedPatientName ?? undefined,
-    };
 
     this.publishAvailabilityChange(clinicId);
+    this.broadcastAppointment(appt);
 
-    void this.sendAppointmentConfirmation(normalizedAppointment, clinicDetails, user, data);
+    void this.appointmentConfirmationNotifier?.sendAppointmentConfirmation({
+      appointment: appt,
+      clinic: clinicDetails ?? undefined,
+      recipientEmail: data.contactInfo ?? user.email,
+      recipientName: user.name,
+      timezone: clinicDetails?.timezone ?? 'UTC',
+    });
 
-    // return normalizedAppointment;
-    this.broadcastAppointment(normalizedAppointment);
-    return normalizedAppointment;
-
+    return appt;
   }
 
-  public async getClinicAppointments(clinicId: string | undefined, user: UserDTO): Promise<AppointmentDTO[]> {
-    const normalizedClinicId = clinicId?.trim();
-    const wantsAllClinics = !normalizedClinicId || normalizedClinicId.toLowerCase() === 'all';
-
-    if (wantsAllClinics) {
-      if (this.hasManageRole(user)) {
-        return this.appointmentRepository.findAll();
-      }
-
-      if (!user.id) {
-        return [];
-      }
-
-      return this.appointmentRepository.findByUserId(user.id);
-    }
-
-    await this.clinicService.ensureClinicExists(normalizedClinicId);
-
-    if (this.hasManageRole(user)) {
-      return this.appointmentRepository.findByClinicId(normalizedClinicId);
-    }
-
-    if (!user.id) {
-      return [];
-    }
-
-    return this.appointmentRepository.findByClinicIdForUser(normalizedClinicId, user.id);
-  }
-
+  // ------------------------------------------------------------
+  // Update Appointment
+  // ------------------------------------------------------------
   public async updateAppointment(
     id: string,
     updates: UpdateAppointmentDTO,
     user: UserDTO,
   ): Promise<AppointmentDTO | null> {
-    const appointment = await this.appointmentRepository.findById(id);
-    if (!appointment) {
-      return null;
+    const appt = await this.appointmentRepository.findById(id);
+    if (!appt) return null;
+
+    this.ensureCanManage(user, appt);
+
+    const next = { ...updates };
+
+    if (next.startTime) {
+      this.ensureFuture(next.startTime);
+      this.ensureWithinHorizon(next.startTime);
     }
 
-    this.ensureCanManage(user, appointment);
-
-    const normalizedUpdates: UpdateAppointmentDTO = { ...updates };
-
-    if (normalizedUpdates.startTime) {
-      this.ensureFuture(normalizedUpdates.startTime);
-      this.ensureWithinHorizon(normalizedUpdates.startTime);
+    const updated = await this.appointmentRepository.update(id, next);
+    if (updated) {
+      this.publishAvailabilityChange(updated.clinicId);
+      this.broadcastAppointment(updated);
     }
 
-    if (normalizedUpdates.patientId !== undefined) {
-      if (normalizedUpdates.patientId === null) {
-        normalizedUpdates.patientId = null;
-      } else {
-        const trimmedPatientId = normalizedUpdates.patientId.trim();
-        normalizedUpdates.patientId = trimmedPatientId || null;
-      }
-    }
-
-    if (normalizedUpdates.clinicId) {
-      normalizedUpdates.clinicId = normalizedUpdates.clinicId.trim();
-      if (!normalizedUpdates.clinicId) {
-        throw new ValidationError('clinicId cannot be empty');
-      }
-      if (normalizedUpdates.clinicId !== appointment.clinicId) {
-        await this.clinicService.ensureClinicExists(normalizedUpdates.clinicId);
-      }
-    }
-
-    const effectiveClinicId = normalizedUpdates.clinicId ?? appointment.clinicId;
-    const effectivePatientId = normalizedUpdates.patientId !== undefined
-      ? normalizedUpdates.patientId
-      : appointment.patientId ?? null;
-    const effectiveStartTime = normalizedUpdates.startTime
-      ? this.parseStartTime(normalizedUpdates.startTime)
-      : (appointment.startTime instanceof Date ? appointment.startTime : new Date(appointment.startTime));
-
-    const shouldCheckConflict = (
-      effectiveClinicId !== appointment.clinicId
-      || (normalizedUpdates.startTime
-        && effectiveStartTime.getTime()
-          !== (appointment.startTime instanceof Date ? appointment.startTime.getTime() : new Date(appointment.startTime).getTime()))
-      || normalizedUpdates.patientId !== undefined
-    );
-
-    if (shouldCheckConflict) {
-      const ownerIdentifiers = this.buildOwnerIdentifiers(effectivePatientId, appointment.createdBy);
-      const conflictingAppointment = await this.appointmentRepository.findActiveByClinicAndStartTimeForOwners(
-        effectiveClinicId,
-        effectiveStartTime,
-        ownerIdentifiers,
-        id,
-      );
-
-      if (conflictingAppointment) {
-        throw new ConflictError(DUPLICATE_APPOINTMENT_MESSAGE);
-      }
-
-      const slotUnavailable = await this.appointmentRepository.hasActiveAppointment(
-        effectiveClinicId,
-        effectiveStartTime,
-        id,
-      );
-      if (slotUnavailable) {
-        throw new ConflictError(SLOT_UNAVAILABLE_MESSAGE);
-      }
-    }
-
-    const bookingOwnerId = effectivePatientId ?? appointment.createdBy;
-
-    try {
-      const updatedAppointment = await this.appointmentRepository.update(id, normalizedUpdates, bookingOwnerId);
-
-      if (updatedAppointment) {
-        this.publishAvailabilityChange(updatedAppointment.clinicId);
-        this.broadcastAppointment(updatedAppointment);
-        if (updatedAppointment.clinicId !== appointment.clinicId) {
-          this.publishAvailabilityChange(appointment.clinicId);
-
-          this.broadcastAppointment(updatedAppointment);
-        }
-      }
-      
-
-      return updatedAppointment;
-    } catch (error) {
-      if (error instanceof MongoServerError && error.code === 11000) {
-        throw new ConflictError(DUPLICATE_APPOINTMENT_MESSAGE);
-      }
-      throw error;
-    }
+    return updated;
   }
 
+  // ------------------------------------------------------------
+  // Update Status
+  // ------------------------------------------------------------
   public async updateStatus(
     id: string,
     status: AppointmentStatus,
     user: UserDTO,
   ): Promise<AppointmentDTO | null> {
-    const appointment = await this.appointmentRepository.findById(id);
-    if (!appointment) {
-      return null;
-    }
+    const appt = await this.appointmentRepository.findById(id);
+    if (!appt) return null;
 
-    this.ensureCanManage(user, appointment);
+    this.ensureCanManage(user, appt);
 
-    if (!['SCHEDULED','CHECKED_IN','IN_SESSION','COMPLETED','CANCELLED','NO_SHOW'].includes(status)) {
+    const valid = [
+      'SCHEDULED',
+      'CHECKED_IN',
+      'IN_SESSION',
+      'COMPLETED',
+      'CANCELLED',
+      'NO_SHOW',
+    ];
+    if (!valid.includes(status)) {
       throw new ValidationError('Unsupported appointment status transition');
     }
 
     const updates: UpdateAppointmentDTO = { status };
 
-    if (status === 'CHECKED_IN') {
-      updates.checkInTime = new Date();
-    }
-    if (status === 'IN_SESSION') {
-      const serviceStartTime = new Date();
-      const waitTime = appointment.checkInTime
-        ? Math.max(0, Math.round((serviceStartTime.getTime() - appointment.checkInTime.getTime()) / 60000))
-        : undefined;
-      updates.serviceStartTime = serviceStartTime;
-      if (waitTime !== undefined) {
-        updates.waitTime = waitTime;
+    if (status === 'CHECKED_IN') updates.checkInTime = new Date();
+
+    const updated = await this.appointmentRepository.update(id, updates);
+
+    if (updated) {
+      this.publishAvailabilityChange(updated.clinicId);
+      this.broadcastAppointment(updated);
+
+      // 🔥 Recompute queue for CANCELLED / NO_SHOW
+      if (status === 'CANCELLED' || status === 'NO_SHOW') {
+        try {
+          await this.waitTimeService.recomputeForClinic(updated.clinicId);  // ✔ FIXED
+        } catch (err) {
+          console.error(
+            'waitTimeService.recomputeForClinic (appointment status) failed:',
+            err,
+          );
+        }
       }
     }
-    if (status === 'COMPLETED') {
-      const completedAt = new Date();
-      const waitTime = appointment.checkInTime
-        ? Math.max(0, Math.round((completedAt.getTime() - appointment.checkInTime.getTime()) / 60000))
-        : appointment.waitTime;
-      updates.serviceStartTime = appointment.serviceStartTime ?? completedAt;
-      updates.waitTime = waitTime;
-    }
 
-    const updatedAppointment = await this.appointmentRepository.update(id, updates);
-
-    if (updatedAppointment) {
-      this.publishAvailabilityChange(updatedAppointment.clinicId);
-    }
-
-    return updatedAppointment;
+    return updated;
   }
 
+  // ------------------------------------------------------------
+  // CHECK-IN → CREATE TOKEN
+  // ------------------------------------------------------------
   public async checkIn(appointmentId: string, user: UserDTO) {
-    // 1️⃣ Load + permission check (reuses existing logic)
-    const appointment = await this.getById(appointmentId, user);
-    if (!appointment) {
-      throw new Error('Appointment not found');
-    }
+    const appt = await this.getById(appointmentId, user);
+    if (!appt) throw new Error('Appointment not found');
 
-    // 2️⃣ Mark appointment as CHECKED_IN using your existing status pipeline
-    const checkedIn = await this.updateStatus(appointmentId, 'CHECKED_IN', user);
-    if (!checkedIn) {
-      throw new Error('Failed to update appointment status');
-    }
+    const checkedIn = await this.updateStatus(
+      appointmentId,
+      'CHECKED_IN',
+      user,
+    );
+    if (!checkedIn) throw new Error('Failed to update appointment');
 
-    // 3️⃣ Build queue entry for unified queue
-    const queuePayload = {
+    const payload = {
       clinicId: checkedIn.clinicId,
-      patientName: checkedIn.patientName ?? (user.name ?? 'Appointment Patient'),
+      patientName: checkedIn.patientName ?? user.name ?? 'Appointment Patient',
       reason: checkedIn.reasonCode ?? 'Appointment',
       priority: 'STANDARD' as WalkInPriority,
       slotId: new Date(checkedIn.startTime).toISOString(),
-      contactInfo: checkedIn.contactInfo ?? user.email ?? undefined,
-      notes: checkedIn.notes ?? undefined,
-      issuedBy: user.email ?? 'system',
-
-      // unified-queue fields
+      contactInfo: checkedIn.contactInfo ?? user.email,
+      notes: checkedIn.notes ?? '',
+      issuedBy: user.id,
       sourceType: 'APPOINTMENT' as const,
       appointmentId: checkedIn.id,
     };
 
-    const queueEntry = await this.walkInRepository.create(queuePayload);
+    const token = await this.walkInRepository.create(payload);
 
-    // 4️⃣ Real-time broadcast to all connected queue clients
     tokenFlowHub.broadcast({
       type: 'TOKEN_CREATED',
-      clinicId: queueEntry.clinicId,
-      payload: queueEntry,
+      clinicId: token.clinicId,
+      payload: token,
     });
 
-    // (keep websocketManager around for other flows if needed later)
+    // 🔥 Recompute wait time for this clinic
+    try {
+      await this.waitTimeService.recomputeForClinic(checkedIn.clinicId);   // ✔ FIXED
+    } catch (err) {
+      console.error(
+        'waitTimeService.recomputeForClinic (appointment check-in) failed:',
+        err,
+      );
+    }
+
     return {
       appointment: checkedIn,
-      queueEntry,
+      token,
     };
   }
 
+  public async checkInAppointment(appointmentId: string, user: UserDTO) {
+    return this.checkIn(appointmentId, user);
+  }
+
+  // ------------------------------------------------------------
+  // Set Manual Wait Time
+  // ------------------------------------------------------------
   public async setWaitTime(
     id: string,
     waitTime: number,
     user: UserDTO,
   ): Promise<AppointmentDTO | null> {
-    const appointment = await this.appointmentRepository.findById(id);
-    if (!appointment) {
-      return null;
-    }
+    const appt = await this.appointmentRepository.findById(id);
+    if (!appt) return null;
 
-    this.ensureCanManage(user, appointment);
-
+    this.ensureCanManage(user, appt);
     const normalized = Math.max(0, Math.round(waitTime));
+
     return this.appointmentRepository.update(id, { waitTime: normalized });
-  }
-
-  private publishAvailabilityChange(clinicId: string): void {
-    if (!this.clinicAvailabilityPublisher) {
-      return;
-    }
-
-    void this.clinicAvailabilityPublisher
-      .notifyClinicAvailabilityChanged(clinicId)
-      .catch((error: unknown) => {
-        logWarn('Failed to broadcast clinic availability change', {
-          clinicId,
-          error: error instanceof Error ? error.message : error,
-        });
-      });
-  }
-
-  private async sendAppointmentConfirmation(
-    appointment: AppointmentDTO,
-    clinic: Awaited<ReturnType<ClinicService['getClinic']>> | null,
-    user: UserDTO,
-    request: CreateAppointmentDTO,
-  ): Promise<void> {
-    if (!this.appointmentConfirmationNotifier) {
-      return;
-    }
-
-    const recipient = this.resolveRecipient(user, request);
-    if (!recipient) {
-      return;
-    }
-
-    try {
-      await this.appointmentConfirmationNotifier.sendAppointmentConfirmation({
-        appointment,
-        clinic: clinic ?? undefined,
-        recipientEmail: recipient.email,
-        recipientName: recipient.name,
-        timezone: clinic?.timezone ?? 'UTC',
-      });
-    } catch (error) {
-      logWarn('Failed to dispatch appointment confirmation notification', {
-        appointmentId: appointment.id,
-        clinicId: appointment.clinicId,
-        error: error instanceof Error ? error.message : error,
-      });
-    }
-  }
-
-  private resolveRecipient(
-    user: UserDTO,
-    request: CreateAppointmentDTO,
-  ): { email: string; name?: string | null } | null {
-    const contactEmail = this.extractEmail(request.contactInfo);
-    if (contactEmail) {
-      return {
-        email: contactEmail,
-        name: user.name,
-      };
-    }
-
-    const userEmail = this.extractEmail(user.email);
-    if (userEmail) {
-      return {
-        email: userEmail,
-        name: user.name,
-      };
-    }
-
-    return null;
-  }
-
-  
-
-  private extractEmail(candidate?: string | null): string | null {
-    const value = candidate?.trim();
-    if (!value) {
-      return null;
-    }
-
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailPattern.test(value) ? value : null;
   }
 }

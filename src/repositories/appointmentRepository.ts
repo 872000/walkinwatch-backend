@@ -278,6 +278,19 @@ export class AppointmentRepository {
     );
   }
 
+    public async findCheckedIn(clinicId: string) {
+    const appointments = await this.collection
+      .find({
+        clinicId,
+        status: "CHECKED_IN",
+      })
+      .sort({ startTime: 1 })
+      .toArray();
+
+    return appointments.map(mapAppointment);
+  }
+
+
 
   public async delete(id: string): Promise<boolean> {
     const result = await this.collection.deleteOne({ _id: new ObjectId(id) });
