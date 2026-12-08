@@ -12,18 +12,15 @@ import { MongoServerError } from 'mongodb';
 import { ConflictError } from '../errors/conflictError';
 import { ForbiddenError } from '../errors/forbiddenError';
 import { ValidationError } from '../errors/validationError';
-
+import { tokenFlowHub } from '../realtime/tokenFlowHub';
 import type { AppointmentRepository } from '../repositories/appointmentRepository';
-import { WalkInRepository } from '../repositories/walkInRepository';
+import type { WalkInRepository } from '../repositories/walkInRepository';
+import { logWarn } from '../utils/logger';
+import type WebSocketManager from '../websockets/websocketManager';
 
 import type { ClinicService } from './clinicService';
 import type { AppointmentConfirmationPayload } from './notifications/emailService';
-
-import { logWarn } from '../utils/logger';
-import WebSocketManager from '../websockets/websocketManager';
-import { tokenFlowHub } from '../realtime/tokenFlowHub';
-
-import type { WaitTimeService } from "./waitTimeService";   // <-- ✔ import TYPE ONLY
+import type { WaitTimeService } from './waitTimeService';   // <-- ✔ import TYPE ONLY
 
 
 export interface ClinicAvailabilityPublisher {

@@ -317,8 +317,7 @@ class DatabaseSeeder {
     console.log('👤 Creating test users...');
 
     // Generate password hash for all test users
-    const testPassword = 'Test123!@#';
-    const passwordHash = await bcrypt.hash("123456789", 10);
+    const passwordHash = await bcrypt.hash('123456789', 10);
 
     const users: SeedUser[] = [
       {

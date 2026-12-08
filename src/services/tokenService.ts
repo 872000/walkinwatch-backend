@@ -238,14 +238,15 @@
 
 
 
-import { TokenRepository } from "@/repositories/tokenRepository";
-import type { Server } from "socket.io";
+import type { Server } from 'socket.io';
+
+import type { TokenRepository } from '@/repositories/tokenRepository';
 
 export interface TokenData {
   clinicId: string;
   patientName: string;
   tokenNumber: string;
-  status: "WAITING" | "SERVED" | "CANCELLED";
+  status: 'WAITING' | 'SERVED' | 'CANCELLED';
   createdAt: Date;
   issuedAt: Date;
 }
@@ -253,7 +254,7 @@ export interface TokenData {
 export class TokenService {
   constructor(
     private tokenRepository: TokenRepository,
-    private io?: Server  // Optional WebSocket gateway
+    private io?: Server,  // Optional WebSocket gateway
   ) {}
 
   /** Generate next token number e.g., QMP-001 -> QMP-002 */
@@ -262,12 +263,12 @@ export class TokenService {
     let next = 1;
 
     if (last.length > 0) {
-      const lastNum = parseInt(last[0].tokenNumber.split("-").pop() || "0", 10);
+      const lastNum = parseInt(last[0].tokenNumber.split('-').pop() || '0', 10);
       next = lastNum + 1;
     }
 
     const prefix = clinicId.toUpperCase().slice(0, 3);
-    return `${prefix}-${String(next).padStart(3, "0")}`;
+    return `${prefix}-${String(next).padStart(3, '0')}`;
   }
 
   /** Creates a new token and broadcasts WebSocket event */
@@ -277,31 +278,31 @@ export class TokenService {
 
     const record: TokenData = {
       clinicId,
-      patientName: patientName?.trim() || "Anonymous",
+      patientName: patientName?.trim() || 'Anonymous',
       tokenNumber,
-      status: "WAITING",
+      status: 'WAITING',
       createdAt: now,
-      issuedAt: now
+      issuedAt: now,
     };
 
     await this.tokenRepository.createToken(record);
 
-    this.io?.emit("token-created", record);
+    this.io?.emit('token-created', record);
 
     return record;
   }
 
   /** Updates a token's status + WS broadcast */
-  async updateTokenStatus(tokenId: string, status: TokenData["status"]) {
+  async updateTokenStatus(tokenId: string, status: TokenData['status']) {
     await this.tokenRepository.updateTokenStatus(tokenId, status);
 
-    this.io?.emit("token-updated", { tokenId, status });
+    this.io?.emit('token-updated', { tokenId, status });
   }
 
   /** Deletes token + WS broadcast */
   async deleteToken(tokenId: string) {
     await this.tokenRepository.deleteToken(tokenId);
 
-    this.io?.emit("token-deleted", { tokenId });
+    this.io?.emit('token-deleted', { tokenId });
   }
 }

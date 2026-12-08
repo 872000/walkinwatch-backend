@@ -13,9 +13,9 @@ export class WaitTimeEngine {
     let score = 0;
 
     for (const item of queue) {
-      if (item.sourceType === "APPOINTMENT") {
+      if (item.sourceType === 'APPOINTMENT') {
         score += WAIT_TIME_WEIGHTS.APPOINTMENT;
-      } else if (item.priority === "URGENT") {
+      } else if (item.priority === 'URGENT') {
         score += WAIT_TIME_WEIGHTS.WALK_IN_URGENT;
       } else {
         score += WAIT_TIME_WEIGHTS.WALK_IN_STANDARD;

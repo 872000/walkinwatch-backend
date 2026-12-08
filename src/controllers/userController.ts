@@ -165,21 +165,22 @@
 
 //version #2:
 
-import type { Request, Response } from "express";
+import type { Request, Response } from 'express';
+
 import {
   getSessionCookieClearOptions,
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
-} from "../config/authConfig";
+} from '../config/authConfig';
+import type AuthService from '../services/authService';
+import type UserService from '../services/userService';
 
-import UserService from "../services/userService";
-import AuthService from "../services/authService";
-import { BaseController } from "./baseController";
+import { BaseController } from './baseController';
 
 export class UserController extends BaseController {
   constructor(
     private userService: UserService,
-    private authService: AuthService
+    private authService: AuthService,
   ) {
     super();
   }
@@ -199,10 +200,10 @@ export class UserController extends BaseController {
     try {
       if (!req.user) return this.sendUnauthorized(res);
 
-      const userId = req.path === "/me" ? req.user.id : req.params.id;
+      const userId = req.path === '/me' ? req.user.id : req.params.id;
       const user = await this.userService.getUserById(userId);
 
-      if (!user) return this.sendNotFound(res, "User not found");
+      if (!user) return this.sendNotFound(res, 'User not found');
 
       return this.sendSuccess(res, user);
     } catch (error) {
@@ -215,7 +216,7 @@ export class UserController extends BaseController {
     try {
       const { name, email, password } = req.body;
       if (!name || !email || !password) {
-        return this.sendBadRequest(res, "Name, email and password are required");
+        return this.sendBadRequest(res, 'Name, email and password are required');
       }
 
       const result = await this.authService.register(name, email, password);
@@ -230,12 +231,12 @@ export class UserController extends BaseController {
     try {
       if (!req.user) return this.sendUnauthorized(res);
 
-      const userId = req.path === "/me" ? req.user.id : req.params.id;
+      const userId = req.path === '/me' ? req.user.id : req.params.id;
       const updateData = req.body;
 
       const updated = await this.userService.updateUser(userId, updateData);
 
-      if (!updated) return this.sendNotFound(res, "User not found");
+      if (!updated) return this.sendNotFound(res, 'User not found');
 
       return this.sendSuccess(res, updated);
     } catch (error) {
@@ -248,17 +249,17 @@ export class UserController extends BaseController {
     try {
       if (!req.user) return this.sendUnauthorized(res);
 
-      const userId = req.path === "/me" ? req.user.id : req.params.id;
+      const userId = req.path === '/me' ? req.user.id : req.params.id;
 
       // We assume deleteUser throws an error if user not found
       await this.userService.deleteUser(userId);
 
-      return this.sendSuccess(res, { message: "User deleted successfully" });
+      return this.sendSuccess(res, { message: 'User deleted successfully' });
     } catch (error) {
       // If deleteUser internally throws a 'User not found' error,
       // this will catch and send it properly.
-      if ((error as Error).message.includes("not found")) {
-        return this.sendNotFound(res, "User not found");
+      if ((error as Error).message.includes('not found')) {
+        return this.sendNotFound(res, 'User not found');
       }
       return this.sendError(res, error as Error);
     }
@@ -271,7 +272,7 @@ export class UserController extends BaseController {
       const { email, password } = req.body;
 
       if (!email || !password) {
-        return this.sendBadRequest(res, "Email and password are required");
+        return this.sendBadRequest(res, 'Email and password are required');
       }
 
       const result = await this.authService.login(email, password);

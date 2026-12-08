@@ -522,19 +522,19 @@
 
 //Version #2 :
 
-import { WEBSOCKET_EVENT } from "@walkinwatch/common/constants";
+import { WEBSOCKET_EVENT } from '@walkinwatch/common/constants';
 import type {
   ClinicAvailabilitySlot,
   ClinicDTO,
   UserDTO,
   WebsocketMessage,
-} from "@walkinwatch/common/types";
-import { Logger } from "@walkinwatch/common/utils";
-import { WebSocketServer } from "@walkinwatch/common/websockets";
-import type WebSocket from "ws";
+} from '@walkinwatch/common/types';
+import { Logger } from '@walkinwatch/common/utils';
+import { WebSocketServer } from '@walkinwatch/common/websockets';
+import type WebSocket from 'ws';
 
-import type AuthService from "@/services/authService";
-import type { ClinicService } from "@/services/clinicService";
+import type AuthService from '@/services/authService';
+import type { ClinicService } from '@/services/clinicService';
 
 type AddSessionCallback = (ws: WebSocket, userDTO: UserDTO) => void;
 type RemoveSessionCallback = (ws: WebSocket) => void;
@@ -606,15 +606,15 @@ class SocketServer extends WebSocketServer {
     this.messageCallback = messageCallback;
 
     this.logger = new Logger(
-      "output/socketServer.log",
-      ["SocketServer"],
-      process.env.NODE_ENV !== "production" || false,
+      'output/socketServer.log',
+      ['SocketServer'],
+      process.env.NODE_ENV !== 'production' || false,
     );
 
     this.logger.system(
       `WebSocket server is running on port ${port}`,
       [],
-      process.env.NODE_ENV !== "production" || false,
+      process.env.NODE_ENV !== 'production' || false,
     );
   }
 
@@ -625,9 +625,9 @@ class SocketServer extends WebSocketServer {
   protected onConnection(ws: WebSocket): void {
     super.onConnection(ws);
     this.logger.info(
-      "Client connected",
+      'Client connected',
       [],
-      process.env.NODE_ENV !== "production" || false,
+      process.env.NODE_ENV !== 'production' || false,
     );
     this.clients.add(ws);
     this.clientLocations.set(ws, null);
@@ -638,9 +638,9 @@ class SocketServer extends WebSocketServer {
       this.logger.error(
         `Error in newConnectionCallback: ${error}`,
         [],
-        process.env.NODE_ENV !== "production" || false,
+        process.env.NODE_ENV !== 'production' || false,
       );
-      ws.close(1011, "Internal Server Error");
+      ws.close(1011, 'Internal Server Error');
     }
   }
 
@@ -649,7 +649,7 @@ class SocketServer extends WebSocketServer {
     this.logger.info(
       `Client disconnected. Code: ${code}, Reason: ${reason.toString()}`,
       [],
-      process.env.NODE_ENV !== "production" || false,
+      process.env.NODE_ENV !== 'production' || false,
     );
     this.clients.delete(ws);
     this.clientLocations.delete(ws);
@@ -660,7 +660,7 @@ class SocketServer extends WebSocketServer {
       this.logger.error(
         `Error in removeSessionCallback during onClose: ${error}`,
         [],
-        process.env.NODE_ENV !== "production" || false,
+        process.env.NODE_ENV !== 'production' || false,
       );
     }
   }
@@ -668,7 +668,7 @@ class SocketServer extends WebSocketServer {
   protected async onMessage(ws: WebSocket, raw: string): Promise<void> {
     this.logger.log(
       `Received message from client: ${raw}`,
-      ["websocket", "controller", "onMessage"],
+      ['websocket', 'controller', 'onMessage'],
     );
 
     let parsedData: WebsocketMessage;
@@ -678,9 +678,9 @@ class SocketServer extends WebSocketServer {
     } catch (error) {
       this.logger.error(
         `Failed to parse message: ${error}`,
-        ["websocket", "controller", "onMessage"],
+        ['websocket', 'controller', 'onMessage'],
       );
-      this.sendError(ws, "Invalid JSON format");
+      this.sendError(ws, 'Invalid JSON format');
       return;
     }
 
@@ -692,9 +692,9 @@ class SocketServer extends WebSocketServer {
         } catch (err) {
           this.logger.error(
             `TOKEN_FLOW handler error: ${err}`,
-            ["websocket", "controller", "token_flow"],
+            ['websocket', 'controller', 'token_flow'],
           );
-          this.sendError(ws, "Token flow failed");
+          this.sendError(ws, 'Token flow failed');
         }
         break;
 
@@ -706,18 +706,18 @@ class SocketServer extends WebSocketServer {
         } catch (error) {
           this.logger.error(
             `Error handling clinics_get: ${error}`,
-            ["websocket", "controller", "onMessage"],
+            ['websocket', 'controller', 'onMessage'],
           );
-          this.sendError(ws, "Failed to fetch clinics");
+          this.sendError(ws, 'Failed to fetch clinics');
         }
         break;
 
       default:
         this.logger.error(
           `Unknown event: ${String(parsedData.event)}`,
-          ["websocket", "controller", "onMessage"],
+          ['websocket', 'controller', 'onMessage'],
         );
-        this.sendError(ws, "Unknown event type");
+        this.sendError(ws, 'Unknown event type');
         break;
     }
   }
@@ -746,7 +746,7 @@ class SocketServer extends WebSocketServer {
         } catch (error) {
           this.logger.error(
             `Failed to broadcast clinic availability: ${error}`,
-            ["websocket", "broadcast", "clinics_update"],
+            ['websocket', 'broadcast', 'clinics_update'],
           );
         }
       }),
@@ -772,7 +772,7 @@ class SocketServer extends WebSocketServer {
   }
 
   private extractLocation(data: unknown): Coordinates | null {
-    if (!data || typeof data !== "object") {
+    if (!data || typeof data !== 'object') {
       return null;
     }
 
@@ -788,10 +788,10 @@ class SocketServer extends WebSocketServer {
   }
 
   private toNumber(value: unknown): number | null {
-    if (typeof value === "number" && Number.isFinite(value)) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
       return value;
     }
-    if (typeof value === "string") {
+    if (typeof value === 'string') {
       const parsed = Number.parseFloat(value);
       if (Number.isFinite(parsed)) {
         return parsed;
@@ -808,13 +808,13 @@ class SocketServer extends WebSocketServer {
 
     if (
       !clinicLocation ||
-      typeof clinicLocation.latitude !== "number" ||
-      typeof clinicLocation.longitude !== "number"
+      typeof clinicLocation.latitude !== 'number' ||
+      typeof clinicLocation.longitude !== 'number'
     ) {
       this.logger.warn(
         `Clinic ${clinic.id} missing location metadata`,
-        ["websocket", "controller", "clinics_get"],
-        process.env.NODE_ENV !== "production" || false,
+        ['websocket', 'controller', 'clinics_get'],
+        process.env.NODE_ENV !== 'production' || false,
       );
       return null;
     }
@@ -826,9 +826,9 @@ class SocketServer extends WebSocketServer {
       clinic.metadata?.availableTimeSlots,
     );
     const timezone =
-      typeof clinic.timezone === "string" && clinic.timezone.trim().length > 0
+      typeof clinic.timezone === 'string' && clinic.timezone.trim().length > 0
         ? clinic.timezone
-        : "UTC";
+        : 'UTC';
 
     return {
       id: clinic.id,
@@ -841,21 +841,21 @@ class SocketServer extends WebSocketServer {
         longitude: clinicLocation.longitude,
       },
       rating:
-        typeof clinic.metadata?.rating === "number"
+        typeof clinic.metadata?.rating === 'number'
           ? clinic.metadata.rating
           : 0,
       numberOfRatings:
-        typeof clinic.metadata?.numberOfRatings === "number"
+        typeof clinic.metadata?.numberOfRatings === 'number'
           ? clinic.metadata.numberOfRatings
           : 0,
       imageURL: clinic.metadata?.imageUrl ?? null,
       address: this.formatAddress(clinic),
       isOpen: clinic.metadata?.isOpen ?? true,
       services,
-      phoneNumber: clinic.phoneNumber ?? "Phone not available",
+      phoneNumber: clinic.phoneNumber ?? 'Phone not available',
       availableTimeSlots,
       bookingHorizonDays:
-        typeof clinic.metadata?.bookingHorizonDays === "number"
+        typeof clinic.metadata?.bookingHorizonDays === 'number'
           ? clinic.metadata.bookingHorizonDays
           : null,
     };
@@ -873,22 +873,22 @@ class SocketServer extends WebSocketServer {
     pushSegment(clinic.addressLine2);
 
     const cityProvince = [clinic.city, clinic.province]
-      .map(v => (typeof v === "string" ? v.trim() : ""))
+      .map(v => (typeof v === 'string' ? v.trim() : ''))
       .filter(v => v.length > 0)
-      .join(", ");
+      .join(', ');
     if (cityProvince) {
       segments.push(cityProvince);
     }
 
     const postalCountry = [clinic.postalCode, clinic.country]
-      .map(v => (typeof v === "string" ? v.trim() : ""))
+      .map(v => (typeof v === 'string' ? v.trim() : ''))
       .filter(v => v.length > 0)
-      .join(" ");
+      .join(' ');
     if (postalCountry) {
       segments.push(postalCountry);
     }
 
-    return segments.length > 0 ? segments.join(", ") : "Address not available";
+    return segments.length > 0 ? segments.join(', ') : 'Address not available';
   }
 
   private sanitizeServices(services?: string[] | null): string[] {
@@ -897,7 +897,7 @@ class SocketServer extends WebSocketServer {
     }
 
     return services
-      .map(s => (typeof s === "string" ? s.trim() : ""))
+      .map(s => (typeof s === 'string' ? s.trim() : ''))
       .filter(s => s.length > 0);
   }
 
@@ -912,8 +912,8 @@ class SocketServer extends WebSocketServer {
       .filter(
         slot =>
           slot &&
-          typeof slot.date === "string" &&
-          typeof slot.time === "string",
+          typeof slot.date === 'string' &&
+          typeof slot.time === 'string',
       )
       .map(slot => ({
         date: slot.date,
@@ -923,8 +923,8 @@ class SocketServer extends WebSocketServer {
   }
 
   private formatWaitTime(minutes?: number | null): string {
-    if (typeof minutes !== "number" || Number.isNaN(minutes)) {
-      return "N/A";
+    if (typeof minutes !== 'number' || Number.isNaN(minutes)) {
+      return 'N/A';
     }
 
     const normalized = Math.max(0, Math.round(minutes));
@@ -937,7 +937,7 @@ class SocketServer extends WebSocketServer {
   ): string {
     const clinicLocation = clinic.metadata?.location;
     if (!requesterLocation || !clinicLocation) {
-      return "--";
+      return '--';
     }
 
     const distanceKm = this.calculateDistanceKm(
@@ -945,7 +945,7 @@ class SocketServer extends WebSocketServer {
       clinicLocation,
     );
     if (!Number.isFinite(distanceKm)) {
-      return "--";
+      return '--';
     }
 
     if (distanceKm < 1) {
@@ -986,19 +986,19 @@ class SocketServer extends WebSocketServer {
 
     if (!userDTO) {
       this.logger.error(
-        "Invalid token",
-        ["websocket", "controller", "onMessage"],
+        'Invalid token',
+        ['websocket', 'controller', 'onMessage'],
       );
       // Note: 'auth' is a plain string, not WEBSOCKET_EVENT.AUTH
       const message = {
-        event: "auth",
-        data: { result: { success: false, error: "Invalid token" } },
+        event: 'auth',
+        data: { result: { success: false, error: 'Invalid token' } },
       };
       this.sendToClient(ws, JSON.stringify(message));
       return null;
     }
 
-    const message = { event: "auth", data: { result: { success: true } } };
+    const message = { event: 'auth', data: { result: { success: true } } };
     this.sendToClient(ws, JSON.stringify(message));
     return userDTO;
   }
@@ -1027,15 +1027,15 @@ class SocketServer extends WebSocketServer {
 
     this.logger.info(
       `Returning ${payload.length} clinics to client`,
-      ["websocket", "controller", "clinics_get"],
-      process.env.NODE_ENV !== "production" || false,
+      ['websocket', 'controller', 'clinics_get'],
+      process.env.NODE_ENV !== 'production' || false,
     );
 
     if (changedClinicId) {
       this.logger.debug(
         `Availability update triggered by clinic ${changedClinicId}`,
-        ["websocket", "controller", "clinics_get"],
-        process.env.NODE_ENV !== "production" || false,
+        ['websocket', 'controller', 'clinics_get'],
+        process.env.NODE_ENV !== 'production' || false,
       );
     }
 

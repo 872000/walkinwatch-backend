@@ -1,13 +1,13 @@
-import type { WalkInTicketDTO } from "@walkinwatch/common/types";
+import type { WalkInTicketDTO } from '@walkinwatch/common/types';
 
-import { DEFAULT_MINUTES_PER_UNIT } from "./waitTimeEngine";
-import type { MergedQueueItem } from "./queueService";
-import { QueueService } from "./queueService";
 
-import { WaitTimeRepository } from "../repositories/waitTimeRepository";
-import { WalkInRepository } from "../repositories/walkInRepository";
-import WebSocketManager from "../websockets/websocketManager";
-import { NotificationService } from "../services/notificationService";
+import type { WaitTimeRepository } from '../repositories/waitTimeRepository';
+import type { WalkInRepository } from '../repositories/walkInRepository';
+import { NotificationService } from '../services/notificationService';
+import type WebSocketManager from '../websockets/websocketManager';
+
+import type { QueueService , MergedQueueItem } from './queueService';
+import { DEFAULT_MINUTES_PER_UNIT } from './waitTimeEngine';
 
 const notifier = new NotificationService();
 
@@ -32,7 +32,7 @@ export class WaitTimeService {
     const second = queue[1];
 
     // Only makes sense for real walk-ins
-    if (second.sourceType !== "WALK_IN") return;
+    if (second.sourceType !== 'WALK_IN') return;
 
     const ticket: WalkInTicketDTO | null = await this.walkInRepo.findById(
       second.id,
@@ -52,7 +52,7 @@ export class WaitTimeService {
       await this.walkInRepo.updateFlags(ticket.id, { notifiedNearFront: true });
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("Failed to send near-front SMS:", err);
+      console.error('Failed to send near-front SMS:', err);
     }
   }
 
@@ -66,7 +66,7 @@ export class WaitTimeService {
    *  - broadcasts a WAIT_TIME_SNAPSHOT event on the existing WS channel
    *  - optionally sends “near front” SMS to the 2nd patient
    */
-  public async recomputeForClinic(clinicId: string, updatedBy = "system-auto") {
+  public async recomputeForClinic(clinicId: string, updatedBy = 'system-auto') {
     const queue = await this.queueService.getMergedQueue(clinicId);
 
     const now = Date.now();
@@ -93,8 +93,8 @@ export class WaitTimeService {
       });
 
       // Re-use QueueService's weighting logic via index access
-      const weight = (this.queueService as any)["weightForItem"](
-        entry as MergedQueueItem,
+      const weight = (this.queueService as any)['weightForItem'](
+        entry,
       );
       cumulativeUnits += weight;
     }
@@ -106,9 +106,9 @@ export class WaitTimeService {
       results.length === 0
         ? 0
         : Math.round(
-            results.reduce((sum, r) => sum + r.etaMinutes, 0) /
+          results.reduce((sum, r) => sum + r.etaMinutes, 0) /
               results.length,
-          );
+        );
 
     await this.repo.upsert(clinicId, {
       averageMinutes,
@@ -121,14 +121,14 @@ export class WaitTimeService {
     try {
       this.ws.broadcastRaw(
         JSON.stringify({
-          type: "WAIT_TIME_SNAPSHOT",
+          type: 'WAIT_TIME_SNAPSHOT',
           clinicId,
           waitTimes: results,
         }),
       );
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("Failed to broadcast WAIT_TIME_SNAPSHOT:", err);
+      console.error('Failed to broadcast WAIT_TIME_SNAPSHOT:', err);
     }
 
     // -----------------------------

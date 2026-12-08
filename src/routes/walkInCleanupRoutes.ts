@@ -1,7 +1,7 @@
-import { Router } from "express";
-import type { Db } from "mongodb";
+import { Router } from 'express';
+import type { Db } from 'mongodb';
 
-import { WalkInRepository } from "../repositories/walkInRepository";
+import { WalkInRepository } from '../repositories/walkInRepository';
 
 /**
  * Routes for cleaning up old walk-ins.
@@ -15,16 +15,16 @@ export function WalkInCleanupRoutes(db: Db) {
   const router = Router();
   const walkins = new WalkInRepository(db);
 
-  router.post("/cleanup/older-than-10-hours", async (_req, res) => {
+  router.post('/cleanup/older-than-10-hours', async (_req, res) => {
     try {
       const removed = await walkins.cleanupOldWalkIns(10);
       return res.json({ removed });
     } catch (err: any) {
       // eslint-disable-next-line no-console
-      console.error("Walk-in cleanup failed:", err);
+      console.error('Walk-in cleanup failed:', err);
       return res
         .status(500)
-        .json({ error: err?.message ?? "Cleanup failed" });
+        .json({ error: err?.message ?? 'Cleanup failed' });
     }
   });
 

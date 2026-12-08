@@ -358,10 +358,10 @@ export class ClinicService {
         typeof clinic.id === 'string'
           ? clinic.id
           : clinic.id
-          ? String(clinic.id)
-          : (clinic as any)._id
-          ? String((clinic as any)._id)
-          : '';
+            ? String(clinic.id)
+            : (clinic)._id
+              ? String((clinic)._id)
+              : '';
 
 
       const metadata =
@@ -399,22 +399,22 @@ export class ClinicService {
       };
 
     const dto: ClinicDTO = {
-        id:
+      id:
           typeof clinic.id === 'string'
             ? clinic.id
             : clinic.id
-            ? String(clinic.id)
-            : (clinic as any)?._id
-            ? String((clinic as any)._id)
-            : '',
-        code: clinic.code ?? '',
-        name: clinic.name ?? '',
-        timezone: clinic.timezone ?? 'America/Toronto',
-        isActive: clinic.isActive ?? true,
-        metadata,
-        createdAt: clinic.createdAt ?? new Date(),
-        updatedAt: clinic.updatedAt ?? new Date(),
-      };
+              ? String(clinic.id)
+              : (clinic as any)?._id
+                ? String((clinic as any)._id)
+                : '',
+      code: clinic.code ?? '',
+      name: clinic.name ?? '',
+      timezone: clinic.timezone ?? 'America/Toronto',
+      isActive: clinic.isActive ?? true,
+      metadata,
+      createdAt: clinic.createdAt ?? new Date(),
+      updatedAt: clinic.updatedAt ?? new Date(),
+    };
 
 
     const [enrichedClinic] = await this.attachAvailability([dto]);

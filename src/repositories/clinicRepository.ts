@@ -237,6 +237,7 @@
 import type { ClinicDTO, CreateClinicDTO, UpdateClinicDTO } from '@walkinwatch/common/types';
 import type { Collection, Db, Document, Filter } from 'mongodb';
 import { ObjectId } from 'mongodb';
+
 import { logInfo, logWarn } from '../utils/logger';
 
 type ClinicDocument = Omit<ClinicDTO, 'id'> & {
@@ -320,33 +321,33 @@ export class ClinicRepository {
 
   //updated line :
   private async initializeCollection(): Promise<void> {
-  try {
-    const backfillResult = await this.collection.updateMany(
+    try {
+      const backfillResult = await this.collection.updateMany(
       { $or: [{ code: { $exists: false } }, { code: null }, { code: '' }] } as Filter<ClinicDocument>,
       [{ $set: { code: { $toString: '$_id' } } }] as Document[],
-    );
+      );
 
-    if (backfillResult.modifiedCount > 0) {
-      logInfo('Backfilled clinic codes', { modifiedCount: backfillResult.modifiedCount });
-    }
-  } catch (error) {
-    logWarn('Unable to backfill clinic codes', { error: error instanceof Error ? error.message : error });
-  }
-
-  try {
-    // ✅ FIXED: MongoDB-safe partial index (no $ne)
-    await this.collection.createIndex(
-      { code: 1 },
-      {
-        name: 'unique_clinic_code',
-        unique: true,
-        partialFilterExpression: { code: { $exists: true } },
+      if (backfillResult.modifiedCount > 0) {
+        logInfo('Backfilled clinic codes', { modifiedCount: backfillResult.modifiedCount });
       }
-    );
-  } catch (error) {
-    logWarn('Failed to ensure clinic code index', { error: error instanceof Error ? error.message : error });
+    } catch (error) {
+      logWarn('Unable to backfill clinic codes', { error: error instanceof Error ? error.message : error });
+    }
+
+    try {
+    // ✅ FIXED: MongoDB-safe partial index (no $ne)
+      await this.collection.createIndex(
+        { code: 1 },
+        {
+          name: 'unique_clinic_code',
+          unique: true,
+          partialFilterExpression: { code: { $exists: true } },
+        },
+      );
+    } catch (error) {
+      logWarn('Failed to ensure clinic code index', { error: error instanceof Error ? error.message : error });
+    }
   }
-}
 
 
   /** ✅ Fetch all clinics */

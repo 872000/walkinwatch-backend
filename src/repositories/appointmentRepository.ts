@@ -265,24 +265,24 @@ export class AppointmentRepository {
 
     return result ? mapAppointment(result) : null;
   }
-    async markCheckedIn(id: string) {
+  async markCheckedIn(id: string) {
     return this.collection.findOneAndUpdate(
       { _id: new ObjectId(id) },
       {
         $set: {
-          status: "CHECKED_IN",
+          status: 'CHECKED_IN',
           checkedInAt: new Date(),
         },
       },
-      { returnDocument: "after" }
+      { returnDocument: 'after' },
     );
   }
 
-    public async findCheckedIn(clinicId: string) {
+  public async findCheckedIn(clinicId: string) {
     const appointments = await this.collection
       .find({
         clinicId,
-        status: "CHECKED_IN",
+        status: 'CHECKED_IN',
       })
       .sort({ startTime: 1 })
       .toArray();

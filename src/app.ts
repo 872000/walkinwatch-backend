@@ -2,57 +2,52 @@
 // IMPORTS
 // -------------------------
 import { SERVICE_NAME } from '@walkinwatch/common/constants';
+import { errorHandler } from '@walkinwatch/common/errors';
 import type { EnvConfig } from '@walkinwatch/common/types';
 import { Logger } from '@walkinwatch/common/utils';
 import cors from 'cors';
 import express from 'express';
 import type { Db } from 'mongodb';
 import swaggerUi from 'swagger-ui-express';
-import { startTokenFlowHub } from './realtime/tokenFlowHub';
 
 import { AnalyticsController } from './controllers/analyticsController';
 import { ClinicController } from './controllers/clinicController';
 import { DevtoolsController } from './controllers/devtoolsController';
-
+import { startTokenFlowHub } from './realtime/tokenFlowHub';
 import { UserRepository } from './repositories';
 import { AppointmentRepository } from './repositories/appointmentRepository';
 import { ClinicRepository } from './repositories/clinicRepository';
 import { LlmLogRepository } from './repositories/llmLogRepository';
 import { WaitTimeRepository } from './repositories/waitTimeRepository';
 import { WalkInRepository } from './repositories/walkInRepository';
-
 import { AnalyticsRoutes } from './routes/analyticsRoutes';
 import { AppointmentRoutes } from './routes/appointmentRoutes';
+import authRoutes from './routes/authRoutes';
 import { ClinicRoutes } from './routes/clinicRoutes';
 import { DevtoolsRoutes } from './routes/devtoolsRoutes';
 import { LlmRoutes } from './routes/llmRoutes';
+import patientRoutes from './routes/patientRoutes';
+import { TokenRoutes } from './routes/tokenRoutes';
 import { UserRoutes } from './routes/userRoutes';
 import { WaitTimeRoutes } from './routes/waitTimeRoutes';
+import { WalkInCleanupRoutes } from './routes/walkInCleanupRoutes';
 import { WalkInRoutes } from './routes/walkInRoutes';
-
 import { AnalyticsService } from './services/analyticsService';
 import { AppointmentService } from './services/appointmentService';
 import AuthService from './services/authService';
 import { ClinicService } from './services/clinicService';
 import { LLMService } from './services/llm/llmService';
 import { EmailService } from './services/notifications/emailService';
+import { QueueService } from './services/queueService';       // ⭐ REQUIRED FIX
+import { WaitTimeService } from './services/waitTimeService';
 import { WalkInService } from './services/walkInService';
 import WebSocketManager from './websockets/websocketManager';
 
-import { WaitTimeService } from './services/waitTimeService';
-import { QueueService } from './services/queueService';       // ⭐ REQUIRED FIX
 
 import { devtoolsConfig } from '@/config/env';
 import { swaggerSpec } from '@/config/swagger';
-import { errorHandler } from '@walkinwatch/common/errors';
 import { router } from '@/routes';
 
-import { TokenRoutes } from './routes/tokenRoutes';
-import authRoutes from './routes/authRoutes';
-
-import patientRoutes from "./routes/patientRoutes";
-
-import { WalkInCleanupRoutes } from "./routes/walkInCleanupRoutes";
 
 
 
@@ -92,7 +87,7 @@ class App {
     this.logger = new Logger(
       'output/app.log',
       ['App'],
-      process.env.NODE_ENV !== 'production'
+      process.env.NODE_ENV !== 'production',
     );
 
     this.envConfig = envConfig;
@@ -131,7 +126,7 @@ class App {
     this.clinicService = new ClinicService(
       this.clinicRepository,
       this.appointmentRepository,
-      envConfig.appointments.maxDaysInAdvance
+      envConfig.appointments.maxDaysInAdvance,
     );
 
 
@@ -141,7 +136,7 @@ class App {
     this.websocketManager = new WebSocketManager(
       this.authService,
       this.clinicService,
-      envConfig
+      envConfig,
     );
 
 
@@ -150,7 +145,7 @@ class App {
     // --------------------------------------------------
     this.queueService = new QueueService(
       this.walkInRepository,
-      this.appointmentRepository
+      this.appointmentRepository,
     );
 
 
@@ -160,7 +155,7 @@ class App {
     this.waitTimeService = new WaitTimeService(
       this.waitTimeRepository,
       this.websocketManager,
-      this.queueService
+      this.queueService,
     );
 
     // Bind WaitTimeService into repository
@@ -172,7 +167,7 @@ class App {
     // --------------------------------------------------
     this.walkInService = new WalkInService(
       this.walkInRepository,
-      this.websocketManager
+      this.websocketManager,
     );
 
 
@@ -195,7 +190,7 @@ class App {
       this.waitTimeService,
       undefined,
       envConfig.appointments.maxDaysInAdvance,
-      this.emailService
+      this.emailService,
     );
 
 
@@ -213,6 +208,7 @@ class App {
     const userRoutes = new UserRoutes(this.userRepository, this.authService);
     const appointmentRoutes = new AppointmentRoutes(this.appointmentService, this.authService);
     const walkInRoutes = new WalkInRoutes(this.walkInService, this.authService);
+    void walkInRoutes;
     const waitTimeRoutes = new WaitTimeRoutes(this.waitTimeService, this.authService);
 
     const clinicController = new ClinicController(this.clinicService);
@@ -242,7 +238,7 @@ class App {
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
         allowedHeaders: ['Content-Type', 'Authorization'],
         credentials: true,
-      })
+      }),
     );
 
     // Routes
@@ -266,10 +262,10 @@ class App {
     this.expressApp.get('/ping', (_, res) => res.send('pong'));
 
     //here:
-    this.expressApp.use("/api/walk-ins", WalkInCleanupRoutes(this.db));
+    this.expressApp.use('/api/walk-ins', WalkInCleanupRoutes(this.db));
 
     this.expressApp.use(errorHandler);
-    this.expressApp.use("/api/patient", patientRoutes);
+    this.expressApp.use('/api/patient', patientRoutes);
   }
 
 
@@ -281,7 +277,7 @@ class App {
       this.logger.system(
         `✅ REST server running on port ${this.envConfig.port[SERVICE_NAME.GATEWAY_REST]}`,
         [],
-        process.env.NODE_ENV !== 'production'
+        process.env.NODE_ENV !== 'production',
       );
     });
   }

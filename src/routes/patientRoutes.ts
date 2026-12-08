@@ -1,10 +1,10 @@
-import { Router } from "express";
-import type { Db } from "mongodb";
+import { Router } from 'express';
+import type { Db } from 'mongodb';
 
-import { PatientTrackingController } from "../controllers/patientTrackingController";
-import { QueueService } from "../services/queueService";
-import { WalkInRepository } from "../repositories/walkInRepository";
-import { AppointmentRepository } from "../repositories/appointmentRepository";
+import { PatientTrackingController } from '../controllers/patientTrackingController';
+import { AppointmentRepository } from '../repositories/appointmentRepository';
+import { WalkInRepository } from '../repositories/walkInRepository';
+import { QueueService } from '../services/queueService';
 
 /**
  * /api/patient routes.
@@ -20,7 +20,7 @@ export default function patientRoutes(db: Db) {
   const controller = new PatientTrackingController(queue, walkins);
 
   // GET /api/patient/track/:publicId
-  router.get("/track/:publicId", controller.getStatus.bind(controller));
+  router.get('/track/:publicId', controller.getStatus.bind(controller));
 
   return router;
 }

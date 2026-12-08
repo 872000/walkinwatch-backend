@@ -80,6 +80,7 @@
 import type { UserDTO } from '@walkinwatch/common/types';
 import type { Collection, Db, Document, WithId } from 'mongodb';
 import { ObjectId } from 'mongodb';
+
 import { DuplicateEmailError } from '../errors/duplicateEmailError';
 
 export class UserRepository {

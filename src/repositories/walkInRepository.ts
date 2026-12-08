@@ -3,12 +3,12 @@ import type {
   WalkInPriority,
   WalkInStatus,
   WalkInTicketDTO,
-} from "@walkinwatch/common/types";
-import type { Collection, Db } from "mongodb";
-import { ObjectId } from "mongodb";
+} from '@walkinwatch/common/types';
+import type { Collection, Db } from 'mongodb';
+import { ObjectId } from 'mongodb';
 
-import { tokenFlowHub } from "../realtime/tokenFlowHub";
-import { NotificationService } from "../services/notificationService";
+import { tokenFlowHub } from '../realtime/tokenFlowHub';
+import { NotificationService } from '../services/notificationService';
 
 const notifier = new NotificationService();
 
@@ -16,7 +16,7 @@ const notifier = new NotificationService();
  * Mongo document for a walk-in / queue entry.
  * Mirrors WalkInTicketDTO plus some internal fields.
  */
-interface WalkInDocument extends Omit<WalkInTicketDTO, "id"> {
+interface WalkInDocument extends Omit<WalkInTicketDTO, 'id'> {
   id?: string;
   _id?: ObjectId;
 
@@ -24,7 +24,7 @@ interface WalkInDocument extends Omit<WalkInTicketDTO, "id"> {
   publicTrackingId?: string;
 
   // Source linkage
-  sourceType: "WALK_IN" | "APPOINTMENT";
+  sourceType: 'WALK_IN' | 'APPOINTMENT';
   appointmentId?: string;
 
   // Internal flags
@@ -59,7 +59,7 @@ type CreateQueueEntryDTO =
   | (CreateWalkInDTO & { issuedBy: string })
   | {
       issuedBy: string;
-      sourceType: "APPOINTMENT";
+      sourceType: 'APPOINTMENT';
       appointmentId: string;
       clinicId: string;
       patientName: string;
@@ -74,7 +74,7 @@ type CreateQueueEntryDTO =
  * Maps a Mongo document to the public DTO.
  */
 const mapTicket = (doc: WalkInDocument): WalkInTicketDTO => ({
-  id: doc._id?.toHexString() ?? doc.id ?? "",
+  id: doc._id?.toHexString() ?? doc.id ?? '',
 
   clinicId: doc.clinicId,
   patientName: doc.patientName,
@@ -112,7 +112,7 @@ interface ClinicDocWithSlots {
 
 function splitSlotId(slotId: string): { date: string; time: string } | null {
   if (!slotId) return null;
-  const [date, time] = slotId.split("T");
+  const [date, time] = slotId.split('T');
   return date && time ? { date, time } : null;
 }
 
@@ -120,7 +120,7 @@ export class WalkInRepository {
   private collection: Collection<WalkInDocument>;
 
   constructor(private db: Db) {
-    this.collection = db.collection<WalkInDocument>("walkins");
+    this.collection = db.collection<WalkInDocument>('walkins');
   }
 
   // --------------------------------------------------
@@ -128,7 +128,7 @@ export class WalkInRepository {
   // --------------------------------------------------
 
   private rank(priority: WalkInPriority) {
-    return priority === "URGENT" ? 0 : 1;
+    return priority === 'URGENT' ? 0 : 1;
   }
 
   private async nextTokenNumber(clinicId: string) {
@@ -142,7 +142,7 @@ export class WalkInRepository {
   }
 
   private formatToken(n: number) {
-    return `WW-${String(n).padStart(3, "0")}`;
+    return `WW-${String(n).padStart(3, '0')}`;
   }
 
   /**
@@ -152,7 +152,7 @@ export class WalkInRepository {
   private async pickNextAvailableSlot(
     clinicId: string,
   ): Promise<string | null> {
-    const clinicsColl = this.db.collection<ClinicDocWithSlots>("clinics");
+    const clinicsColl = this.db.collection<ClinicDocWithSlots>('clinics');
 
     const clinic = await clinicsColl.findOne({ _id: clinicId });
     const slots = clinic?.metadata?.availableTimeSlots;
@@ -164,11 +164,11 @@ export class WalkInRepository {
     await clinicsColl.updateOne(
       {
         _id: clinicId,
-        "metadata.availableTimeSlots.date": next.date,
-        "metadata.availableTimeSlots.time": next.time,
+        'metadata.availableTimeSlots.date': next.date,
+        'metadata.availableTimeSlots.time': next.time,
       },
       {
-        $set: { "metadata.availableTimeSlots.$.isAvailable": false },
+        $set: { 'metadata.availableTimeSlots.$.isAvailable': false },
       },
     );
 
@@ -220,9 +220,9 @@ export class WalkInRepository {
    */
   async create(data: CreateQueueEntryDTO): Promise<WalkInTicketDTO> {
     const now = new Date();
-    const priority: WalkInPriority = data.priority ?? "STANDARD";
+    const priority: WalkInPriority = data.priority ?? 'STANDARD';
 
-    const isAppointmentBacked = data.sourceType === "APPOINTMENT";
+    const isAppointmentBacked = data.sourceType === 'APPOINTMENT';
 
     let slotId: string | null = (data as any).slotId ?? null;
 
@@ -231,7 +231,7 @@ export class WalkInRepository {
       if (!slotId) {
         slotId = await this.pickNextAvailableSlot(data.clinicId);
         if (!slotId) {
-          throw new Error("No available time slots for this clinic.");
+          throw new Error('No available time slots for this clinic.');
         }
       }
     } else {
@@ -245,7 +245,7 @@ export class WalkInRepository {
       clinicId: data.clinicId,
       patientName: data.patientName,
       reason: data.reason,
-      status: "WAITING",
+      status: 'WAITING',
       priority,
       tokenNumber,
       token: this.formatToken(tokenNumber),
@@ -253,7 +253,7 @@ export class WalkInRepository {
 
       publicTrackingId: new ObjectId().toHexString(),
 
-      sourceType: (data as any).sourceType ?? "WALK_IN",
+      sourceType: (data as any).sourceType ?? 'WALK_IN',
       appointmentId: (data as any).appointmentId,
 
       contactInfo: (data as any).contactInfo,
@@ -272,8 +272,8 @@ export class WalkInRepository {
 
       statusHistory: [
         {
-          from: "WAITING",
-          to: "WAITING",
+          from: 'WAITING',
+          to: 'WAITING',
           changedAt: now,
         },
       ],
@@ -286,13 +286,13 @@ export class WalkInRepository {
     // Broadcast new token
     try {
       tokenFlowHub.broadcast({
-        type: "TOKEN_CREATED",
+        type: 'TOKEN_CREATED',
         clinicId: ticket.clinicId,
         payload: ticket,
       });
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("TOKEN_CREATED broadcast failed:", err);
+      console.error('TOKEN_CREATED broadcast failed:', err);
     }
 
     // Optional: recompute wait-times if WaitTimeService was injected
@@ -301,7 +301,7 @@ export class WalkInRepository {
         await (this as any).waitTimeService.recomputeForClinic(ticket.clinicId);
       } catch (err) {
         // eslint-disable-next-line no-console
-        console.error("Wait-time recompute failed (create):", err);
+        console.error('Wait-time recompute failed (create):', err);
       }
     }
 
@@ -323,11 +323,11 @@ export class WalkInRepository {
     }
 
     const allowed: Record<WalkInStatus, WalkInStatus[]> = {
-      WAITING: ["CALLED", "NO_SHOW", "CANCELLED"],
-      CALLED: ["IN_ROOM", "NO_SHOW", "CANCELLED", "COMPLETED"],
-      IN_ROOM: ["COMPLETED", "NO_SHOW", "CANCELLED"],
+      WAITING: ['CALLED', 'NO_SHOW', 'CANCELLED'],
+      CALLED: ['IN_ROOM', 'NO_SHOW', 'CANCELLED', 'COMPLETED'],
+      IN_ROOM: ['COMPLETED', 'NO_SHOW', 'CANCELLED'],
       COMPLETED: [],
-      NO_SHOW: ["CALLED"],
+      NO_SHOW: ['CALLED'],
       CANCELLED: [],
       REMOVED: [],
     };
@@ -344,11 +344,11 @@ export class WalkInRepository {
         $set: {
           status: next,
           updatedAt: now,
-          ...(next === "CALLED" && { calledAt: now }),
-          ...(next === "IN_ROOM" && { inRoomAt: now }),
-          ...(next === "COMPLETED" ||
-          next === "NO_SHOW" ||
-          next === "CANCELLED"
+          ...(next === 'CALLED' && { calledAt: now }),
+          ...(next === 'IN_ROOM' && { inRoomAt: now }),
+          ...(next === 'COMPLETED' ||
+          next === 'NO_SHOW' ||
+          next === 'CANCELLED'
             ? { completedAt: now }
             : {}),
         },
@@ -360,7 +360,7 @@ export class WalkInRepository {
           },
         },
       },
-      { returnDocument: "after" },
+      { returnDocument: 'after' },
     );
 
     const updatedDoc = (res as any).value ?? null;
@@ -369,35 +369,35 @@ export class WalkInRepository {
     // Broadcast update
     try {
       tokenFlowHub.broadcast({
-        type: "TOKEN_UPDATED",
+        type: 'TOKEN_UPDATED',
         clinicId: updatedDoc.clinicId,
         payload: mapTicket(updatedDoc),
       });
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("TOKEN_UPDATED broadcast failed:", err);
+      console.error('TOKEN_UPDATED broadcast failed:', err);
     }
 
     // Free the clinic slot on CANCELLED or NO_SHOW (appointment-backed only)
-    if ((next === "CANCELLED" || next === "NO_SHOW") && current.slotId) {
+    if ((next === 'CANCELLED' || next === 'NO_SHOW') && current.slotId) {
       const pieces = splitSlotId(current.slotId);
       if (pieces) {
-        const clinicsColl = this.db.collection<ClinicDocWithSlots>("clinics");
+        const clinicsColl = this.db.collection<ClinicDocWithSlots>('clinics');
         await clinicsColl.updateOne(
           {
             _id: current.clinicId,
-            "metadata.availableTimeSlots.date": pieces.date,
-            "metadata.availableTimeSlots.time": pieces.time,
+            'metadata.availableTimeSlots.date': pieces.date,
+            'metadata.availableTimeSlots.time': pieces.time,
           },
           {
-            $set: { "metadata.availableTimeSlots.$.isAvailable": true },
+            $set: { 'metadata.availableTimeSlots.$.isAvailable': true },
           },
         );
       }
     }
 
     // Step 8 — send “You have been called return to clinic” once
-    if (next === "CALLED" && !current.notifiedCalled && current.contactInfo) {
+    if (next === 'CALLED' && !current.notifiedCalled && current.contactInfo) {
       try {
         const msg = `You have been called. Please return to clinic ${current.clinicId} now.`;
         await notifier.sendSMS(current.contactInfo, msg);
@@ -407,7 +407,7 @@ export class WalkInRepository {
         );
       } catch (err) {
         // eslint-disable-next-line no-console
-        console.error("Failed to send CALLED SMS:", err);
+        console.error('Failed to send CALLED SMS:', err);
       }
     }
 
@@ -419,7 +419,7 @@ export class WalkInRepository {
         );
       } catch (err) {
         // eslint-disable-next-line no-console
-        console.error("Wait-time recompute failed (updateStatus):", err);
+        console.error('Wait-time recompute failed (updateStatus):', err);
       }
     }
 
@@ -431,7 +431,7 @@ export class WalkInRepository {
     const res = await this.collection.findOneAndUpdate(
       { _id: new ObjectId(id) },
       { $set: { isRemoved: true, updatedAt: new Date() } },
-      { returnDocument: "after" },
+      { returnDocument: 'after' },
     );
     const updatedDoc = (res as any).value ?? null;
     return !!updatedDoc;
@@ -463,7 +463,7 @@ export class WalkInRepository {
 
     if (oldTickets.length === 0) return 0;
 
-    const clinicsColl = this.db.collection<ClinicDocWithSlots>("clinics");
+    const clinicsColl = this.db.collection<ClinicDocWithSlots>('clinics');
 
     for (const t of oldTickets) {
       // 1. Soft remove
@@ -479,15 +479,15 @@ export class WalkInRepository {
 
       // 2. Free slot (if this entry actually had one)
       if (t.slotId) {
-        const parts = t.slotId.split("T");
+        const parts = t.slotId.split('T');
         if (parts.length === 2) {
           await clinicsColl.updateOne(
             {
               _id: t.clinicId,
-              "metadata.availableTimeSlots.date": parts[0],
-              "metadata.availableTimeSlots.time": parts[1],
+              'metadata.availableTimeSlots.date': parts[0],
+              'metadata.availableTimeSlots.time': parts[1],
             },
-            { $set: { "metadata.availableTimeSlots.$.isAvailable": true } },
+            { $set: { 'metadata.availableTimeSlots.$.isAvailable': true } },
           );
         }
       }
@@ -495,9 +495,9 @@ export class WalkInRepository {
       // 3. Broadcast as TOKEN_DELETED (existing TokenFlowEventType)
       try {
         tokenFlowHub.broadcast({
-          type: "TOKEN_DELETED",
+          type: 'TOKEN_DELETED',
           clinicId: t.clinicId,
-          payload: { id: t._id!.toHexString() },
+          payload: { id: t._id.toHexString() },
         });
       } catch {
         // swallow WS errors – cleanup must still succeed

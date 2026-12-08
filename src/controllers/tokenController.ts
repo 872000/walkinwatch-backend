@@ -1,5 +1,6 @@
-import { Request, Response } from "express";
-import { TokenService } from "@/services/tokenService";
+import type { Request, Response } from 'express';
+
+import type { TokenService } from '@/services/tokenService';
 
 export class TokenController {
   constructor(private tokenService: TokenService) {}
@@ -9,19 +10,19 @@ export class TokenController {
       const { clinicId, patientName } = req.body;
 
       if (!clinicId) {
-        return res.status(400).json({ status: "error", message: "clinicId is required" });
+        return res.status(400).json({ status: 'error', message: 'clinicId is required' });
       }
 
       // FIX: changed from generateToken → createToken
       const result = await this.tokenService.createToken(clinicId, patientName);
 
       return res.status(201).json({
-        status: "success",
+        status: 'success',
         data: result,
       });
     } catch (err: any) {
-      console.error("Token generation error:", err);
-      res.status(500).json({ status: "error", message: "Internal Server Error" });
+      console.error('Token generation error:', err);
+      res.status(500).json({ status: 'error', message: 'Internal Server Error' });
     }
   }
 }

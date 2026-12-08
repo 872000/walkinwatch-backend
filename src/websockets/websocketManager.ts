@@ -1,11 +1,12 @@
-import { SERVICE_NAME } from "@walkinwatch/common/constants";
-import type { EnvConfig, UserDTO, WebsocketMessage } from "@walkinwatch/common/types";
-import { Logger } from "@walkinwatch/common/utils";
-import type WebSocket from "ws";
+import { SERVICE_NAME } from '@walkinwatch/common/constants';
+import type { EnvConfig, UserDTO, WebsocketMessage } from '@walkinwatch/common/types';
+import { Logger } from '@walkinwatch/common/utils';
+import type WebSocket from 'ws';
 
-import SocketServer from "./socketServer";
-import type AuthService from "@/services/authService";
-import type { ClinicService } from "@/services/clinicService";
+import SocketServer from './socketServer';
+
+import type AuthService from '@/services/authService';
+import type { ClinicService } from '@/services/clinicService';
 
 // What AppointmentService expects
 export interface ClinicAvailabilityPublisher {
@@ -24,16 +25,16 @@ class WebSocketManager implements ClinicAvailabilityPublisher {
     private readonly envConfig: EnvConfig,
   ) {
     this.logger = new Logger(
-      "output/websocketManager.log",
-      ["WebSocketManager"],
-      process.env.NODE_ENV !== "production"
+      'output/websocketManager.log',
+      ['WebSocketManager'],
+      process.env.NODE_ENV !== 'production',
     );
 
     this.socketServer = new SocketServer({
       authService: this.authService,
       clinicService: this.clinicService,
       port: this.envConfig.port[SERVICE_NAME.GATEWAY_WS],
-      path: "/ws",
+      path: '/ws',
       addSessionCallback: this.handleAddSession,
       removeSessionCallback: this.handleRemoveSession,
       newConnectionCallback: this.handleNewConnection,
@@ -43,7 +44,7 @@ class WebSocketManager implements ClinicAvailabilityPublisher {
     this.logger.system(
       `WebSocketManager initialized on port ${this.envConfig.port[SERVICE_NAME.GATEWAY_WS]}`,
       [],
-      process.env.NODE_ENV !== "production"
+      process.env.NODE_ENV !== 'production',
     );
   }
 
@@ -72,7 +73,7 @@ class WebSocketManager implements ClinicAvailabilityPublisher {
     } catch (err) {
       this.logger.error(
         `Failed to broadcast to clinic ${clinicId}: ${String(err)}`,
-        ["ws", "broadcast"]
+        ['ws', 'broadcast'],
       );
     }
   }
@@ -82,14 +83,14 @@ class WebSocketManager implements ClinicAvailabilityPublisher {
   // ---------------------------------------------------------------------------
   public broadcastCallNext(clinicId: string, ticket: any) {
     this.broadcastToClinic(clinicId, {
-      type: "CALL_NEXT",
+      type: 'CALL_NEXT',
       data: ticket,
     });
   }
 
   public broadcastQueueSnapshot(clinicId: string, snapshot: any) {
     this.broadcastToClinic(clinicId, {
-      type: "QUEUE_SNAPSHOT",
+      type: 'QUEUE_SNAPSHOT',
       payload: snapshot,
     });
   }
@@ -99,18 +100,18 @@ class WebSocketManager implements ClinicAvailabilityPublisher {
   // ---------------------------------------------------------------------------
   private handleAddSession = (socket: WebSocket, user: UserDTO): void => {
     this.sessions.set(socket, user);
-    this.logger.info(`Session added for user ${user.id}`, ["websocket", "session"]);
+    this.logger.info(`Session added for user ${user.id}`, ['websocket', 'session']);
   };
 
   private handleRemoveSession = (socket: WebSocket): void => {
     if (this.sessions.has(socket)) {
       this.sessions.delete(socket);
-      this.logger.info("Session removed", ["websocket", "session"]);
+      this.logger.info('Session removed', ['websocket', 'session']);
     }
   };
 
-  private handleNewConnection = (socket: WebSocket): void => {
-    this.logger.info("New WebSocket connection", ["websocket", "connection"]);
+  private handleNewConnection = (_socket: WebSocket): void => {
+    this.logger.info('New WebSocket connection', ['websocket', 'connection']);
   };
 
   // ---------------------------------------------------------------------------
@@ -122,7 +123,7 @@ class WebSocketManager implements ClinicAvailabilityPublisher {
   ): void => {
     this.logger.debug(
       `Incoming WS message: ${JSON.stringify(message)}`,
-      ["websocket", "incoming"]
+      ['websocket', 'incoming'],
     );
   };
 }

@@ -94,7 +94,7 @@ export class DevtoolsController extends BaseController {
         }
       }
 
-      const session = await this.authService.createSessionForUser(user);
+      const session = this.authService.createSessionForUser(user);
       const responseUser = session.user;
 
       res.cookie(SESSION_COOKIE_NAME, session.token, getSessionCookieOptions());

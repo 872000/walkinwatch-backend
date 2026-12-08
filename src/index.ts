@@ -1,11 +1,12 @@
 import type { Db, MongoClientOptions } from 'mongodb';
 import { MongoClient } from 'mongodb';
 
-import { connectDb } from "@/utils/db";
 
 
 import App from './app';
 import { envConfig } from './config/env';
+
+import { connectDb } from '@/utils/db';
 
 function hasMongoCredentials(uri: string): boolean {
   try {
@@ -54,7 +55,7 @@ async function startServer() {
     const app = new App(envConfig, db);
     app.start();
   } catch (err) {
-    console.error("❌ Failed to start server:", err);
+    console.error('❌ Failed to start server:', err);
     process.exit(1);
   }
 }

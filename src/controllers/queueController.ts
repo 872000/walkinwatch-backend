@@ -1,5 +1,6 @@
-import type { Request, Response } from "express";
-import { QueueService } from "../services/queueService";
+import type { Request, Response } from 'express';
+
+import { QueueService } from '../services/queueService';
 
 const queueService = new QueueService();
 
@@ -11,7 +12,7 @@ export class QueueController {
       const list = await queueService.getMergedQueue(clinicId);
       return res.json(list);
     } catch (e: any) {
-      console.error("Merged queue error:", e);
+      console.error('Merged queue error:', e);
       return res.status(500).json({ error: e.message });
     }
   };
@@ -29,7 +30,7 @@ export async function getClinicQueueWithEta(
     const queue = await queueService.getMergedQueueWithEta(clinicId);
     return res.json(queue);
   } catch (e: any) {
-    console.error("Queue with ETA error:", e);
+    console.error('Queue with ETA error:', e);
     return res.status(500).json({ error: e.message });
   }
 }

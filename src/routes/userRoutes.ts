@@ -1,12 +1,13 @@
-import { Router } from "express";
-import { UserController } from "../controllers/userController";
+import { Router } from 'express';
+
+import { UserController } from '../controllers/userController';
 import {
   authMiddleware,
   checkPermissions,
-} from "../middleware/authMiddleware";
-import type { UserRepository } from "../repositories/userRepository";
-import AuthService from "../services/authService";
-import UserService from "../services/userService";
+} from '../middleware/authMiddleware';
+import type { UserRepository } from '../repositories/userRepository';
+import type AuthService from '../services/authService';
+import UserService from '../services/userService';
 
 /**
  * @swagger

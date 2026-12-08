@@ -1,5 +1,7 @@
-import { MongoClient, Db } from "mongodb";
-import { envConfig } from "@/config/env"; // path may need '@' alias resolution
+import type { Db } from 'mongodb';
+import { MongoClient } from 'mongodb';
+
+import { envConfig } from '@/config/env'; // path may need '@' alias resolution
 
 let dbInstance: Db | null = null;
 
@@ -16,9 +18,9 @@ export async function connectDb(): Promise<Db> {
     auth:
       envConfig.mongo.username && envConfig.mongo.password
         ? {
-            username: envConfig.mongo.username,
-            password: envConfig.mongo.password,
-          }
+          username: envConfig.mongo.username,
+          password: envConfig.mongo.password,
+        }
         : undefined,
   });
 
@@ -32,7 +34,7 @@ export async function connectDb(): Promise<Db> {
 // Getter used after initial connect
 export function getDb(): Db {
   if (!dbInstance) {
-    throw new Error("Database not initialized. Call connectDb() first.");
+    throw new Error('Database not initialized. Call connectDb() first.');
   }
   return dbInstance;
 }

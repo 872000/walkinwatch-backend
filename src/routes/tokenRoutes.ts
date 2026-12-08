@@ -244,12 +244,15 @@
 //Version #4:
 
 // src/routes/tokenRoutes.ts
-import { Router, Request, Response } from "express";
-import type { Db } from "mongodb";
-import { WalkInRepository } from "@/repositories/walkInRepository";
+import type { Request, Response } from 'express';
+import { Router } from 'express';
+import type { Db } from 'mongodb';
+
+import { tokenFlowHub } from '../realtime/tokenFlowHub';
+
+import { WalkInRepository } from '@/repositories/walkInRepository';
 
 // ✅ Real-time hub (supports TOKEN_CREATED, UPDATED, DELETED)
-import { tokenFlowHub } from "../realtime/tokenFlowHub";
 
 export const TokenRoutes = (db: Db) => {
   const router = Router();
@@ -258,20 +261,20 @@ export const TokenRoutes = (db: Db) => {
   /* ------------------------------------------------------------------------
    * CREATE WALK-IN TOKEN
    * ---------------------------------------------------------------------- */
-  router.post("/", async (req: Request, res: Response) => {
+  router.post('/', async (req: Request, res: Response) => {
     try {
       const {
         clinicId,
         patientName,
-        priority = "STANDARD",
-        issuedBy = "system",
+        priority = 'STANDARD',
+        issuedBy = 'system',
         reason,
       } = req.body;
 
       if (!clinicId || !patientName) {
         return res
           .status(400)
-          .json({ message: "clinicId and patientName are required" });
+          .json({ message: 'clinicId and patientName are required' });
       }
 
       const created = await repo.create({
@@ -279,54 +282,54 @@ export const TokenRoutes = (db: Db) => {
         patientName,
         priority,
         issuedBy,
-        reason: reason || "General Consultation",
+        reason: reason || 'General Consultation',
       });
 
       // 🔥 Broadcast: TOKEN_CREATED
       tokenFlowHub.broadcast({
-        type: "TOKEN_CREATED",
+        type: 'TOKEN_CREATED',
         clinicId,
         payload: created,
       });
 
       return res.status(201).json({ data: created });
     } catch (err) {
-      console.error("❌ Failed to create walk-in:", err);
-      return res.status(500).json({ message: "Failed to create walk-in" });
+      console.error('❌ Failed to create walk-in:', err);
+      return res.status(500).json({ message: 'Failed to create walk-in' });
     }
   });
 
   /* ------------------------------------------------------------------------
    * FETCH LIST OF WALK-INS
    * ---------------------------------------------------------------------- */
-  router.get("/", async (req: Request, res: Response) => {
+  router.get('/', async (req: Request, res: Response) => {
     try {
       const { clinicId } = req.query;
 
       if (!clinicId) {
-        return res.status(400).json({ message: "clinicId is required" });
+        return res.status(400).json({ message: 'clinicId is required' });
       }
 
       const tickets = await repo.findByClinic(clinicId as string);
 
       // 🔥 Broadcast: QUEUE_SNAPSHOT (initial queue state for everyone)
       tokenFlowHub.broadcast({
-        type: "QUEUE_SNAPSHOT",
+        type: 'QUEUE_SNAPSHOT',
         clinicId: clinicId as string,
         payload: tickets,
       });
 
       return res.json({ data: tickets });
     } catch (err) {
-      console.error("❌ Error fetching walk-ins:", err);
-      return res.status(500).json({ message: "Failed to fetch walk-ins" });
+      console.error('❌ Error fetching walk-ins:', err);
+      return res.status(500).json({ message: 'Failed to fetch walk-ins' });
     }
   });
 
   /* ------------------------------------------------------------------------
    * UPDATE TICKET STATUS
    * ---------------------------------------------------------------------- */
-  router.patch("/:id", async (req: Request, res: Response) => {
+  router.patch('/:id', async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
       const { status } = req.body;
@@ -334,20 +337,20 @@ export const TokenRoutes = (db: Db) => {
       const updated = await repo.updateStatus(id, status);
 
       if (!updated) {
-        return res.status(404).json({ message: "Walk-in not found" });
+        return res.status(404).json({ message: 'Walk-in not found' });
       }
 
       // 🔥 Broadcast: TOKEN_UPDATED
       tokenFlowHub.broadcast({
-        type: "TOKEN_UPDATED",
+        type: 'TOKEN_UPDATED',
         clinicId: updated.clinicId,
         payload: updated,
       });
 
       return res.json({ data: updated });
     } catch (err) {
-      console.error("❌ Failed to update walk-in:", err);
-      return res.status(500).json({ message: "Failed to update walk-in" });
+      console.error('❌ Failed to update walk-in:', err);
+      return res.status(500).json({ message: 'Failed to update walk-in' });
     }
   });
 
@@ -355,35 +358,35 @@ export const TokenRoutes = (db: Db) => {
   /** ------------------------------------------------------------------------
  * DELETE WALK-IN TOKEN (SOFT DELETE) + REALTIME BROADCAST
  * ---------------------------------------------------------------------- */
-router.delete("/:id", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+  router.delete('/:id', async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
 
-    // 1️⃣ Get the existing ticket BEFORE deleting
-    const existing = await repo.findById(id);
-    if (!existing) {
-      return res.status(404).json({ message: "Walk-in not found" });
+      // 1️⃣ Get the existing ticket BEFORE deleting
+      const existing = await repo.findById(id);
+      if (!existing) {
+        return res.status(404).json({ message: 'Walk-in not found' });
+      }
+
+      // 2️⃣ Perform the delete
+      const ok = await repo.softRemove(id);
+      if (!ok) {
+        return res.status(404).json({ message: 'Walk-in not found or already removed' });
+      }
+
+      // 3️⃣ Broadcast TOKEN_DELETED with clinicId + id
+      tokenFlowHub.broadcast({
+        type: 'TOKEN_DELETED',
+        clinicId: existing.clinicId,
+        payload: { id: existing.id },
+      });
+
+      return res.json({ success: true, message: 'Walk-in removed successfully' });
+    } catch (err) {
+      console.error('❌ Failed to remove walk-in:', err);
+      return res.status(500).json({ message: 'Failed to remove walk-in' });
     }
-
-    // 2️⃣ Perform the delete
-    const ok = await repo.softRemove(id);
-    if (!ok) {
-      return res.status(404).json({ message: "Walk-in not found or already removed" });
-    }
-
-    // 3️⃣ Broadcast TOKEN_DELETED with clinicId + id
-    tokenFlowHub.broadcast({
-      type: "TOKEN_DELETED",
-      clinicId: existing.clinicId,
-      payload: { id: existing.id },
-    });
-
-    return res.json({ success: true, message: "Walk-in removed successfully" });
-  } catch (err) {
-    console.error("❌ Failed to remove walk-in:", err);
-    return res.status(500).json({ message: "Failed to remove walk-in" });
-  }
-});
+  });
   return router;
 };
 

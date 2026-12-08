@@ -1,10 +1,10 @@
-import { WebSocketServer, WebSocket } from "ws";
+import { WebSocketServer, WebSocket } from 'ws';
 
 export type TokenFlowEventType =
-  | "TOKEN_CREATED"
-  | "TOKEN_UPDATED"
-  | "QUEUE_SNAPSHOT"
-  | "TOKEN_DELETED";
+  | 'TOKEN_CREATED'
+  | 'TOKEN_UPDATED'
+  | 'QUEUE_SNAPSHOT'
+  | 'TOKEN_DELETED';
 
 export interface TokenFlowEvent {
   type: TokenFlowEventType;
@@ -18,11 +18,11 @@ class TokenFlowHub {
   constructor(port = 3002) {
     this.wss = new WebSocketServer({ port });
 
-    this.wss.on("connection", (ws: WebSocket) => {
-      console.log("[TokenFlow] client connected");
+    this.wss.on('connection', (ws: WebSocket) => {
+      console.log('[TokenFlow] client connected');
 
-      ws.on("close", () => {
-        console.log("[TokenFlow] client disconnected");
+      ws.on('close', () => {
+        console.log('[TokenFlow] client disconnected');
       });
     });
 
@@ -49,7 +49,7 @@ function getTokenFlowHub(): TokenFlowHub {
 }
 
 export function startTokenFlowHub(): void {
-  if (process.env.NODE_ENV === "test") {
+  if (process.env.NODE_ENV === 'test') {
     return;
   }
   getTokenFlowHub();
@@ -57,7 +57,7 @@ export function startTokenFlowHub(): void {
 
 export const tokenFlowHub = {
   broadcast(event: TokenFlowEvent): void {
-    if (process.env.NODE_ENV === "test") {
+    if (process.env.NODE_ENV === 'test') {
       return;
     }
     getTokenFlowHub().broadcast(event);

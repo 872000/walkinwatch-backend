@@ -1,5 +1,6 @@
-import type { Request, Response } from "express";
-import type { QueueService } from "../services/queueService";
+import type { Request, Response } from 'express';
+
+import type { QueueService } from '../services/queueService';
 
 /**
  * WaitTimeController
@@ -25,8 +26,8 @@ export class WaitTimeController {
       return res.json(snapshot);
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("WaitTimeController.getSnapshot failed:", err);
-      return res.status(500).json({ error: "Server error" });
+      console.error('WaitTimeController.getSnapshot failed:', err);
+      return res.status(500).json({ error: 'Server error' });
     }
   }
 
@@ -45,8 +46,8 @@ export class WaitTimeController {
       return res.json(snapshot);
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("WaitTimeController.updateSnapshot failed:", err);
-      return res.status(500).json({ error: "Server error" });
+      console.error('WaitTimeController.updateSnapshot failed:', err);
+      return res.status(500).json({ error: 'Server error' });
     }
   }
 }

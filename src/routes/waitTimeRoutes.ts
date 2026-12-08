@@ -1,9 +1,9 @@
-import { Router } from "express";
+import { Router } from 'express';
 
-import { WaitTimeController } from "../controllers/waitTimeController";
-import { authMiddleware } from "../middleware/authMiddleware";  // ✅ FIXED
-import type AuthService from "../services/authService";
-import type { WaitTimeService } from "../services/waitTimeService";
+import { WaitTimeController } from '../controllers/waitTimeController';
+import { authMiddleware } from '../middleware/authMiddleware';  // ✅ FIXED
+import type AuthService from '../services/authService';
+import type { WaitTimeService } from '../services/waitTimeService';
 
 export class WaitTimeRoutes {
   private router: Router;
@@ -25,13 +25,13 @@ export class WaitTimeRoutes {
     this.router.use(authMiddleware(authService));
 
     this.router.get(
-      "/:clinicId",
-      this.waitTimeController.getSnapshot.bind(this.waitTimeController)
+      '/:clinicId',
+      this.waitTimeController.getSnapshot.bind(this.waitTimeController),
     );
 
     this.router.put(
-      "/:clinicId",
-      this.waitTimeController.updateSnapshot.bind(this.waitTimeController)
+      '/:clinicId',
+      this.waitTimeController.updateSnapshot.bind(this.waitTimeController),
     );
   }
 

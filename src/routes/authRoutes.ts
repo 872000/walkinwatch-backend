@@ -40,38 +40,40 @@
 
 
 
-import { Router, Request, Response } from "express";
-import type { UserRepository } from "../repositories";
-import type AuthService from "../services/authService";
+import type { Request, Response } from 'express';
+import { Router } from 'express';
+
+import type { UserRepository } from '../repositories';
+import type AuthService from '../services/authService';
 
 export default function authRoutes(userRepository: UserRepository, authService: AuthService) {
   const router = Router();
 
   // ✅ Login route using AuthService logic
-  router.post("/login", async (req: Request, res: Response) => {
+  router.post('/login', async (req: Request, res: Response) => {
     const { email, password } = req.body;
     if (!email || !password)
-      return res.status(400).json({ message: "Email and password are required" });
+      return res.status(400).json({ message: 'Email and password are required' });
 
     try {
       const tokenData = await authService.login(email, password);
       return res.json(tokenData);
     } catch (err: any) {
-      return res.status(401).json({ message: err.message || "Invalid credentials" });
+      return res.status(401).json({ message: err.message || 'Invalid credentials' });
     }
   });
 
   // ✅ Verify token and return decoded user
-  router.get("/me", (req: Request, res: Response) => {
+  router.get('/me', (req: Request, res: Response) => {
     const header = req.headers.authorization;
-    if (!header) return res.status(401).json({ message: "Missing token" });
+    if (!header) return res.status(401).json({ message: 'Missing token' });
 
     try {
-      const token = header.split(" ")[1];
+      const token = header.split(' ')[1];
       const decoded = authService.verifyToken(token);
       return res.json({ user: decoded });
     } catch {
-      return res.status(401).json({ message: "Invalid token" });
+      return res.status(401).json({ message: 'Invalid token' });
     }
   });
 

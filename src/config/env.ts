@@ -145,22 +145,22 @@ export const envConfig: EnvConfig = {
     expiresIn: envVars.JWT_EXPIRES_IN,
   },
   storage: {
-  provider: (process.env.STORAGE_PROVIDER as StorageProviderName) || 'local',
-  bucket: process.env.STORAGE_BUCKET,
-  publicBaseUrl: process.env.STORAGE_PUBLIC_BASE_URL,
-  uploadPrefix: process.env.STORAGE_UPLOAD_PREFIX || 'uploads/',
-  signedUrlTtlSeconds: parseInt(process.env.STORAGE_SIGNED_URL_TTL || '3600'),
-  cacheControl: process.env.STORAGE_CACHE_CONTROL || 'public, max-age=31536000',
-  uploadsRoot: process.env.STORAGE_UPLOADS_ROOT || 'uploads',
-  credentials: process.env.STORAGE_CREDENTIALS
-    ? JSON.parse(process.env.STORAGE_CREDENTIALS)
-    : undefined,
-},
-session: {
-  accessTokenTtlMs: parseInt(process.env.ACCESS_TOKEN_TTL_MS || '3600000'), // 1 hour
-  refreshTokenTtlMs: parseInt(process.env.REFRESH_TOKEN_TTL_MS || '86400000'), // 24 hours
-  idleTimeoutMs: parseInt(process.env.IDLE_TIMEOUT_MS || '900000'), // 15 minutes
-},
+    provider: (process.env.STORAGE_PROVIDER as StorageProviderName) || 'local',
+    bucket: process.env.STORAGE_BUCKET,
+    publicBaseUrl: process.env.STORAGE_PUBLIC_BASE_URL,
+    uploadPrefix: process.env.STORAGE_UPLOAD_PREFIX || 'uploads/',
+    signedUrlTtlSeconds: parseInt(process.env.STORAGE_SIGNED_URL_TTL || '3600'),
+    cacheControl: process.env.STORAGE_CACHE_CONTROL || 'public, max-age=31536000',
+    uploadsRoot: process.env.STORAGE_UPLOADS_ROOT || 'uploads',
+    credentials: process.env.STORAGE_CREDENTIALS
+      ? JSON.parse(process.env.STORAGE_CREDENTIALS)
+      : undefined,
+  },
+  session: {
+    accessTokenTtlMs: parseInt(process.env.ACCESS_TOKEN_TTL_MS || '3600000'), // 1 hour
+    refreshTokenTtlMs: parseInt(process.env.REFRESH_TOKEN_TTL_MS || '86400000'), // 24 hours
+    idleTimeoutMs: parseInt(process.env.IDLE_TIMEOUT_MS || '900000'), // 15 minutes
+  },
 
   mongo: {
     host: envVars.MONGO_HOST,

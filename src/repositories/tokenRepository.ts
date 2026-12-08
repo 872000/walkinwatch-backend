@@ -109,17 +109,19 @@
 
 
 
-import { Db, ObjectId } from "mongodb";
-import type { TokenData } from "@/services/tokenService";
+import type { Db } from 'mongodb';
+import { ObjectId } from 'mongodb';
+
+import type { TokenData } from '@/services/tokenService';
 
 export class TokenRepository {
   private collection;
 
   constructor(private db: Db) {
-    this.collection = this.db.collection("tokens");
+    this.collection = this.db.collection('tokens');
 
     // Recommended index for fastest lookup
-    this.collection.createIndex({ clinicId: 1, createdAt: -1 });
+    void this.collection.createIndex({ clinicId: 1, createdAt: -1 });
   }
 
   /** Get last issued token for a clinic */
@@ -145,7 +147,7 @@ export class TokenRepository {
   updateTokenStatus(id: string, status: string) {
     return this.collection.updateOne(
       { _id: new ObjectId(id) },
-      { $set: { status } }
+      { $set: { status } },
     );
   }
 

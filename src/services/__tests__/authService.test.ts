@@ -296,8 +296,9 @@
 // });
 
 
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import { MongoClient } from 'mongodb';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+
 import AuthService from '../authService';
 
 describe('AuthService', () => {

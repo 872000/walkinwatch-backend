@@ -113,8 +113,9 @@
 
 
 
-import type { UserRepository } from "../repositories/userRepository";
-import type AuthService from "./authService";
+import type { UserRepository } from '../repositories/userRepository';
+
+import type AuthService from './authService';
 
 export default class UserService {
   private userRepository: UserRepository;
@@ -128,41 +129,40 @@ export default class UserService {
   // ✅ Get all users (adjusted for repository naming)
   async getAllUsers() {
     // Try common method names (customize based on your repo)
-    if ("findAll" in this.userRepository) {
-      // @ts-ignore
+    if ('findAll' in this.userRepository) {
       return this.userRepository.findAll();
     }
 
-    if ("find" in this.userRepository) {
-      // @ts-ignore
+    if ('find' in this.userRepository) {
+      // @ts-expect-error find is not declared on the UserRepository type
       return this.userRepository.find();
     }
 
-    throw new Error("UserRepository must implement findAll() or find()");
+    throw new Error('UserRepository must implement findAll() or find()');
   }
 
   // ✅ Get a single user by ID
   async getUserById(id: string) {
-    if (!id) throw new Error("User ID is required");
+    if (!id) throw new Error('User ID is required');
     return this.userRepository.findById(id);
   }
 
   // ✅ Update a user
   async updateUser(id: string, updateData: any) {
-    if (!id) throw new Error("User ID is required");
+    if (!id) throw new Error('User ID is required');
     return this.userRepository.update(id, updateData);
   }
 
   // ✅ Delete a user
   async deleteUser(id: string) {
-    if (!id) throw new Error("User ID is required");
+    if (!id) throw new Error('User ID is required');
     return this.userRepository.delete(id);
   }
 
   // ✅ Register a new user
   async registerUser(name: string, email: string, password: string) {
     if (!name || !email || !password) {
-      throw new Error("Name, email, and password are required");
+      throw new Error('Name, email, and password are required');
     }
     return this.authService.register(name, email, password);
   }

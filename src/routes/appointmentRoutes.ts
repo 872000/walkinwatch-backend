@@ -6,7 +6,7 @@ import { Router } from 'express';
 import { AppointmentController } from '../controllers/appointmentController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { appointmentSchemas, validate } from '../middleware/validation';
-import { AppointmentService } from '../services/appointmentService';
+import type { AppointmentService } from '../services/appointmentService';
 
 import type AuthService from '@/services/authService';
 

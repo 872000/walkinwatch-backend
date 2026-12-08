@@ -1,7 +1,6 @@
 import { Router } from 'express';
 
 import type { ClinicController } from '../controllers/clinicController';
-import { authMiddleware } from '../middleware/authMiddleware';
 
 import type AuthService from '@/services/authService';
 

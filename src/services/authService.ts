@@ -1,9 +1,11 @@
-import jwt, { SignOptions } from "jsonwebtoken";
-import bcrypt from "bcryptjs";
-import type { Db, Collection } from "mongodb";
-import { ObjectId } from "mongodb";
-import { envConfig } from "../config/env";
-import { logInfo, logWarn } from "../utils/logger";
+import bcrypt from 'bcryptjs';
+import type { SignOptions } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
+import type { Db, Collection } from 'mongodb';
+import { ObjectId } from 'mongodb';
+
+import { envConfig } from '../config/env';
+import { logInfo, logWarn } from '../utils/logger';
 
 export interface UserDocument {
   _id: ObjectId | string;
@@ -21,11 +23,11 @@ export default class AuthService {
   private jwtExpiresIn: string | number;
 
   constructor(db: Db) {
-    this.users = db.collection<UserDocument>("users");
+    this.users = db.collection<UserDocument>('users');
 
     // Explicit typing solves all JWT overload errors
-    this.jwtSecret = envConfig.jwt.secret as string;
-    this.jwtExpiresIn = envConfig.jwt.expiresIn as string;
+    this.jwtSecret = envConfig.jwt.secret;
+    this.jwtExpiresIn = envConfig.jwt.expiresIn;
   }
 
   async createPasswordHash(password: string): Promise<string> {
@@ -52,7 +54,7 @@ export default class AuthService {
    *  ✅ JWT verify — safely typed + does not crash server
    * ------------------------------------------------------------------ */
   verifyToken(
-    token: string
+    token: string,
   ): { userId: string; email: string } | null {
     try {
       const decoded = jwt.verify(token, this.jwtSecret) as {
@@ -61,7 +63,7 @@ export default class AuthService {
       };
       return decoded;
     } catch (error) {
-      logWarn("Invalid token", {
+      logWarn('Invalid token', {
         error: error instanceof Error ? error.message : error,
       });
       return null;
@@ -110,10 +112,10 @@ export default class AuthService {
    * ------------------------------------------------------------------ */
   async login(email: string, password: string) {
     const user = await this.users.findOne({ email });
-    if (!user) throw new Error("Invalid credentials");
+    if (!user) throw new Error('Invalid credentials');
 
     const valid = await this.comparePassword(password, user.passwordHash);
-    if (!valid) throw new Error("Invalid credentials");
+    if (!valid) throw new Error('Invalid credentials');
 
     const token = this.generateToken({
       userId: user._id.toString(),
@@ -121,6 +123,7 @@ export default class AuthService {
     });
 
     const { passwordHash, ...safeUser } = user;
+    void passwordHash;
     const withId = { ...safeUser, id: user._id.toString() };
 
     return { token, user: withId };
@@ -133,14 +136,14 @@ export default class AuthService {
     name: string,
     email: string,
     password: string,
-    roles: string[] = ["staff"],
-    isAdmin = false
+    roles: string[] = ['staff'],
+    isAdmin = false,
   ) {
     const passwordHash = await this.createPasswordHash(password);
 
     const newUser: UserDocument = {
       _id: new ObjectId(),
-      id: "",
+      id: '',
       name,
       email,
       passwordHash,
@@ -157,10 +160,11 @@ export default class AuthService {
     });
 
     const { passwordHash: _, ...safeUser } = newUser;
+    void _;
     return { token, user: safeUser };
   }
 
   logoutUser(): void {
-    logInfo("User logged out (stateless JWT)");
+    logInfo('User logged out (stateless JWT)');
   }
 }

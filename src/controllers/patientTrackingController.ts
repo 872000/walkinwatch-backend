@@ -1,6 +1,7 @@
-import type { Request, Response } from "express";
-import { QueueService } from "../services/queueService";
-import { WalkInRepository } from "../repositories/walkInRepository";
+import type { Request, Response } from 'express';
+
+import type { WalkInRepository } from '../repositories/walkInRepository';
+import type { QueueService } from '../services/queueService';
 
 /**
  * Patient-facing tracking controller.
@@ -19,7 +20,7 @@ export class PatientTrackingController {
       // 1. Find token by public tracking ID
       const ticket = await this.walkins.findByPublicId(publicId);
       if (!ticket) {
-        return res.status(404).json({ error: "Not found" });
+        return res.status(404).json({ error: 'Not found' });
       }
 
       // 2. Load merged queue with ETA for this clinic
@@ -31,8 +32,8 @@ export class PatientTrackingController {
         // They’re no longer in the active queue → treated as done
         return res.json({
           patientName: ticket.patientName,
-          status: "DONE",
-          message: "Your visit is complete",
+          status: 'DONE',
+          message: 'Your visit is complete',
         });
       }
 
@@ -49,7 +50,7 @@ export class PatientTrackingController {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error(err);
-      return res.status(500).json({ error: "Server error" });
+      return res.status(500).json({ error: 'Server error' });
     }
   }
 }

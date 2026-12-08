@@ -1,14 +1,17 @@
-import type { WalkInPriority, WalkInStatus } from "@walkinwatch/common/types";
-import type { Db } from "mongodb";
+import type { WalkInPriority, WalkInStatus } from '@walkinwatch/common/types';
+import type { Db } from 'mongodb';
 
-import { WalkInRepository } from "../repositories/walkInRepository";
-import { AppointmentRepository } from "../repositories/appointmentRepository";
+import { tokenFlowHub } from '../realtime/tokenFlowHub';
+import { AppointmentRepository } from '../repositories/appointmentRepository';
+import { WalkInRepository } from '../repositories/walkInRepository';
+
+import { NotificationService } from './notificationService';
 import {
   WAIT_TIME_WEIGHTS,
   DEFAULT_MINUTES_PER_UNIT,
-} from "./waitTimeEngine";
-import { tokenFlowHub } from "../realtime/tokenFlowHub";
-import { NotificationService } from "./notificationService";
+} from './waitTimeEngine';
+
+
 
 const notifier = new NotificationService();
 
@@ -21,7 +24,7 @@ declare global {
 export interface MergedQueueItem {
   id: string;
   clinicId: string;
-  sourceType: "WALK_IN" | "APPOINTMENT";
+  sourceType: 'WALK_IN' | 'APPOINTMENT';
   priority: WalkInPriority;
   status: WalkInStatus;
   issuedAt: Date;
@@ -48,10 +51,10 @@ export class QueueService {
   ) {}
 
   private weightForItem(item: MergedQueueItem): number {
-    if (item.sourceType === "APPOINTMENT") {
+    if (item.sourceType === 'APPOINTMENT') {
       return WAIT_TIME_WEIGHTS.APPOINTMENT;
     }
-    if (item.priority === "URGENT") {
+    if (item.priority === 'URGENT') {
       return WAIT_TIME_WEIGHTS.WALK_IN_URGENT;
     }
     return WAIT_TIME_WEIGHTS.WALK_IN_STANDARD;
@@ -74,11 +77,11 @@ export class QueueService {
         patientName: a.patientName,
         // `reason` is not in the base interface but harmless to keep on the object
         reason: a.reason,
-        priority: (a.priority ?? "STANDARD") as WalkInPriority,
-        status: "WAITING" as WalkInStatus,
+        priority: (a.priority ?? 'STANDARD') as WalkInPriority,
+        status: 'WAITING' as WalkInStatus,
         issuedAt: new Date(a.checkedInAt),
         slotId: a.slotId,
-        sourceType: "APPOINTMENT" as const,
+        sourceType: 'APPOINTMENT' as const,
         token: null,
         tokenNumber: null,
         contactInfo: a.contactInfo ?? null,
@@ -88,12 +91,12 @@ export class QueueService {
 
     const normalizedWalkins: MergedQueueItem[] = walkins.map((w: any) => ({
       ...w,
-      sourceType: (w.sourceType ?? "WALK_IN") as "WALK_IN" | "APPOINTMENT",
+      sourceType: (w.sourceType ?? 'WALK_IN') as 'WALK_IN' | 'APPOINTMENT',
     }));
 
     return [...normalizedAppointments, ...normalizedWalkins].sort((a, b) => {
-      if (a.priority === "URGENT" && b.priority !== "URGENT") return -1;
-      if (b.priority === "URGENT" && a.priority !== "URGENT") return 1;
+      if (a.priority === 'URGENT' && b.priority !== 'URGENT') return -1;
+      if (b.priority === 'URGENT' && a.priority !== 'URGENT') return 1;
 
       return (
         new Date(a.issuedAt).getTime() -
@@ -119,7 +122,7 @@ export class QueueService {
 
     if (!contact) return;
     if (alreadyFlagged) return;
-    if (second.sourceType !== "WALK_IN") return; // only for walk-ins
+    if (second.sourceType !== 'WALK_IN') return; // only for walk-ins
 
     const msg = `You're near the front of the queue at clinic ${second.clinicId}. Please be ready.`;
 
@@ -128,7 +131,7 @@ export class QueueService {
       await this.walkins.updateFlags(second.id, { notifiedNearFront: true });
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("Failed to send near-front SMS:", err);
+      console.error('Failed to send near-front SMS:', err);
     }
   }
 
@@ -169,13 +172,13 @@ export class QueueService {
     // Step 7 — broadcast full queue-with-ETA snapshot for real-time UI
     try {
       tokenFlowHub.broadcast({
-        type: "QUEUE_SNAPSHOT",
+        type: 'QUEUE_SNAPSHOT',
         clinicId,
         payload: withEta,
       });
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error("QUEUE_SNAPSHOT broadcast failed:", err);
+      console.error('QUEUE_SNAPSHOT broadcast failed:', err);
     }
 
     return withEta;

@@ -1,4 +1,4 @@
-import twilio from "twilio";
+import twilio from 'twilio';
 
 export class NotificationService {
   private client: ReturnType<typeof twilio>;
@@ -8,7 +8,7 @@ export class NotificationService {
     const token = process.env.TWILIO_TOKEN;
 
     if (!sid || !token) {
-      console.warn("[Twilio] Missing SID or TOKEN — SMS/WhatsApp disabled.");
+      console.warn('[Twilio] Missing SID or TOKEN — SMS/WhatsApp disabled.');
       this.client = null as any;
       return;
     }
@@ -18,7 +18,7 @@ export class NotificationService {
 
   async sendSMS(to: string, message: string) {
     if (!this.client) {
-      console.warn("[Twilio] SMS skipped — Twilio not configured");
+      console.warn('[Twilio] SMS skipped — Twilio not configured');
       return;
     }
     if (!to) return;
@@ -30,25 +30,25 @@ export class NotificationService {
         body: message,
       });
     } catch (err) {
-      console.error("[Twilio SMS Error]", err);
+      console.error('[Twilio SMS Error]', err);
     }
   }
 
   async sendWhatsApp(to: string, message: string) {
     if (!this.client) {
-      console.warn("[Twilio] WhatsApp skipped — Twilio not configured");
+      console.warn('[Twilio] WhatsApp skipped — Twilio not configured');
       return;
     }
     if (!to) return;
 
     try {
       await this.client.messages.create({
-        from: "whatsapp:" + process.env.TWILIO_WHATSAPP_NUMBER!,
-        to: "whatsapp:" + to,
+        from: `whatsapp:${  process.env.TWILIO_WHATSAPP_NUMBER!}`,
+        to: `whatsapp:${  to}`,
         body: message,
       });
     } catch (err) {
-      console.error("[Twilio WhatsApp Error]", err);
+      console.error('[Twilio WhatsApp Error]', err);
     }
   }
 }
