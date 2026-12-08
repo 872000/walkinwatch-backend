@@ -39,4 +39,27 @@ class TokenFlowHub {
   }
 }
 
-export const tokenFlowHub = new TokenFlowHub(3002);
+let hub: TokenFlowHub | null = null;
+
+function getTokenFlowHub(): TokenFlowHub {
+  if (!hub) {
+    hub = new TokenFlowHub(3002);
+  }
+  return hub;
+}
+
+export function startTokenFlowHub(): void {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
+  getTokenFlowHub();
+}
+
+export const tokenFlowHub = {
+  broadcast(event: TokenFlowEvent): void {
+    if (process.env.NODE_ENV === "test") {
+      return;
+    }
+    getTokenFlowHub().broadcast(event);
+  },
+};

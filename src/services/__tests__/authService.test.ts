@@ -310,12 +310,12 @@ describe('AuthService', () => {
     client = new MongoClient(mongoServer.getUri());
     await client.connect();
     service = new AuthService(client.db());
-  });
+  }, 180_000);
 
   afterAll(async () => {
-    await client.close();
-    await mongoServer.stop();
-  });
+    await client?.close();
+    await mongoServer?.stop();
+  }, 60_000);
 
   test('registers and logs in user successfully', async () => {
     const { token, user } = await service.register('John', 'john@test.com', '123456');

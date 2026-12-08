@@ -2,9 +2,12 @@ import type { CreateAppointmentDTO } from '@walkinwatch/common/types';
 
 import { ValidationError } from '../../errors/validationError';
 import type { AppointmentRepository } from '../../repositories/appointmentRepository';
+import type { WalkInRepository } from '../../repositories/walkInRepository';
 import { createTestAppointment, createTestClinic, createTestUser } from '../../test/helpers';
+import type WebSocketManager from '../../websockets/websocketManager';
 import { AppointmentService, type AppointmentConfirmationNotifier, type ClinicAvailabilityPublisher } from '../appointmentService';
 import type { ClinicService } from '../clinicService';
+import type { WaitTimeService } from '../waitTimeService';
 
 
 const futureISO = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -12,6 +15,9 @@ const futureISO = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 describe('AppointmentService', () => {
   let repository: jest.Mocked<Pick<AppointmentRepository, 'create' | 'findByClinicId' | 'findByClinicIdForUser' | 'findByUserId' | 'findAll' | 'findActiveByClinicAndStartTimeForOwners' | 'hasActiveAppointment'>>;
   let clinicService: jest.Mocked<Pick<ClinicService, 'ensureClinicExists' | 'getClinic'>>;
+  let walkInRepository: jest.Mocked<Pick<WalkInRepository, 'create'>>;
+  let websocketManager: jest.Mocked<Pick<WebSocketManager, 'broadcastToClinic'>>;
+  let waitTimeService: jest.Mocked<Pick<WaitTimeService, 'recomputeForClinic'>>;
   let clinicAvailabilityPublisher: jest.Mocked<ClinicAvailabilityPublisher>;
   let appointmentConfirmationNotifier: jest.Mocked<AppointmentConfirmationNotifier>;
   let service: AppointmentService;
@@ -30,6 +36,15 @@ describe('AppointmentService', () => {
       ensureClinicExists: jest.fn().mockResolvedValue(undefined),
       getClinic: jest.fn().mockResolvedValue(createTestClinic()),
     } as unknown as jest.Mocked<Pick<ClinicService, 'ensureClinicExists' | 'getClinic'>>;
+    walkInRepository = {
+      create: jest.fn(),
+    } as unknown as jest.Mocked<Pick<WalkInRepository, 'create'>>;
+    websocketManager = {
+      broadcastToClinic: jest.fn(),
+    } as unknown as jest.Mocked<Pick<WebSocketManager, 'broadcastToClinic'>>;
+    waitTimeService = {
+      recomputeForClinic: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<Pick<WaitTimeService, 'recomputeForClinic'>>;
     clinicAvailabilityPublisher = {
       notifyClinicAvailabilityChanged: jest.fn().mockResolvedValue(undefined),
     };
@@ -39,6 +54,9 @@ describe('AppointmentService', () => {
     service = new AppointmentService(
       repository as unknown as AppointmentRepository,
       clinicService as unknown as ClinicService,
+      walkInRepository as unknown as WalkInRepository,
+      websocketManager as unknown as WebSocketManager,
+      waitTimeService as unknown as WaitTimeService,
       clinicAvailabilityPublisher,
       30,
       appointmentConfirmationNotifier,

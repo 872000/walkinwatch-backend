@@ -123,6 +123,71 @@ export class AppointmentService {
       });
   }
 
+  private async sendAppointmentConfirmation(
+    appointment: AppointmentDTO,
+    clinic: Awaited<ReturnType<ClinicService['getClinic']>> | null,
+    user: UserDTO,
+    request: CreateAppointmentDTO,
+  ): Promise<void> {
+    if (!this.appointmentConfirmationNotifier) {
+      return;
+    }
+
+    const recipient = this.resolveRecipient(user, request);
+    if (!recipient) {
+      return;
+    }
+
+    try {
+      await this.appointmentConfirmationNotifier.sendAppointmentConfirmation({
+        appointment,
+        clinic: clinic ?? undefined,
+        recipientEmail: recipient.email,
+        recipientName: recipient.name,
+        timezone: clinic?.timezone ?? 'UTC',
+      });
+    } catch (error) {
+      logWarn('Failed to dispatch appointment confirmation notification', {
+        appointmentId: appointment.id,
+        clinicId: appointment.clinicId,
+        error: error instanceof Error ? error.message : error,
+      });
+    }
+  }
+
+  private resolveRecipient(
+    user: UserDTO,
+    request: CreateAppointmentDTO,
+  ): { email: string; name?: string | null } | null {
+    const contactEmail = this.extractEmail(request.contactInfo);
+    if (contactEmail) {
+      return {
+        email: contactEmail,
+        name: user.name,
+      };
+    }
+
+    const userEmail = this.extractEmail(user.email);
+    if (userEmail) {
+      return {
+        email: userEmail,
+        name: user.name,
+      };
+    }
+
+    return null;
+  }
+
+  private extractEmail(candidate?: string | null): string | null {
+    const value = candidate?.trim();
+    if (!value) {
+      return null;
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailPattern.test(value) ? value : null;
+  }
+
   // ------------------------------------------------------------
   // CRUD: Get
   // ------------------------------------------------------------
@@ -135,10 +200,39 @@ export class AppointmentService {
   }
 
   public async getClinicAppointments(
-    clinicId: string,
+    clinicId: string | undefined,
     user: UserDTO,
   ): Promise<AppointmentDTO[]> {
-    return this.appointmentRepository.findByClinicId(clinicId);
+    const normalizedClinicId = clinicId?.trim();
+    const wantsAllClinics =
+      !normalizedClinicId || normalizedClinicId.toLowerCase() === 'all';
+
+    if (wantsAllClinics) {
+      if (this.hasManageRole(user)) {
+        return this.appointmentRepository.findAll();
+      }
+
+      if (!user.id) {
+        return [];
+      }
+
+      return this.appointmentRepository.findByUserId(user.id);
+    }
+
+    await this.clinicService.ensureClinicExists(normalizedClinicId);
+
+    if (this.hasManageRole(user)) {
+      return this.appointmentRepository.findByClinicId(normalizedClinicId);
+    }
+
+    if (!user.id) {
+      return [];
+    }
+
+    return this.appointmentRepository.findByClinicIdForUser(
+      normalizedClinicId,
+      user.id,
+    );
   }
 
   // ------------------------------------------------------------
@@ -161,7 +255,12 @@ export class AppointmentService {
     this.ensureFuture(dt);
     this.ensureWithinHorizon(dt);
 
-    const patientId = data.patientId ?? user.id;
+    const requestedPatientId = data.patientId?.trim();
+    const patientId = requestedPatientId || user.id;
+    const isSelfBooking = patientId === user.id;
+    const explicitPatientName = (data as any).patientName?.trim();
+    const derivedPatientName =
+      explicitPatientName || (isSelfBooking ? user.name?.trim() : undefined);
     const ownerIds = new Set<string>([patientId, user.id]);
 
     const existing =
@@ -190,7 +289,7 @@ export class AppointmentService {
         reasonCode: data.reasonCode ?? null,
         notes: data.notes ?? null,
         contactInfo: data.contactInfo ?? null,
-        patientName: (data as any).patientName ?? user.name ?? null,
+        patientName: derivedPatientName ?? null,
         providerName: null,
       });
     } catch (err) {
@@ -200,18 +299,23 @@ export class AppointmentService {
       throw err;
     }
 
+    const normalizedAppointment = {
+      ...appt,
+      patientId: appt.patientId ?? patientId,
+      patientName: appt.patientName ?? derivedPatientName ?? undefined,
+    };
+
     this.publishAvailabilityChange(clinicId);
-    this.broadcastAppointment(appt);
+    this.broadcastAppointment(normalizedAppointment);
 
-    void this.appointmentConfirmationNotifier?.sendAppointmentConfirmation({
-      appointment: appt,
-      clinic: clinicDetails ?? undefined,
-      recipientEmail: data.contactInfo ?? user.email,
-      recipientName: user.name,
-      timezone: clinicDetails?.timezone ?? 'UTC',
-    });
+    void this.sendAppointmentConfirmation(
+      normalizedAppointment,
+      clinicDetails,
+      user,
+      data,
+    );
 
-    return appt;
+    return normalizedAppointment;
   }
 
   // ------------------------------------------------------------

@@ -8,7 +8,7 @@ import cors from 'cors';
 import express from 'express';
 import type { Db } from 'mongodb';
 import swaggerUi from 'swagger-ui-express';
-import './realtime/tokenFlowHub';
+import { startTokenFlowHub } from './realtime/tokenFlowHub';
 
 import { AnalyticsController } from './controllers/analyticsController';
 import { ClinicController } from './controllers/clinicController';
@@ -97,6 +97,8 @@ class App {
 
     this.envConfig = envConfig;
     this.db = db;
+
+    startTokenFlowHub();
 
     // --------------------------------------------------
     // REPOSITORIES
